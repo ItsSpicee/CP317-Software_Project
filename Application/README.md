@@ -1,48 +1,160 @@
 # NutriSpoke
 
+## Code structure
+
+Run app and test commands from this directory (the one containing `rxconfig.py`).
+The nested `nutrispoke/` folder is the Python package named by that config.
+
+```text
+Application/
+├── rxconfig.py             # Reflex configuration
+├── requirements.txt
+├── assets/                 # CSS, scripts, and images
+├── User Data/              # Runtime JSON; not application source
+├── tests/                  # Sprint suites, tracking, and structure tests
+└── nutrispoke/
+    ├── nutrispoke.py      # App creation and route registration
+    ├── paths.py            # Stable data and environment-file locations
+    ├── pages/              # Screen layouts, one module per screen
+    ├── states/             # Reflex state, validation, and event handlers
+    ├── components/         # Shared layout, forms, nutrition charts, tables
+    └── backend/            # Calculations, AI planners, storage, and reports
+```
+
+For example, `pages/groceries.py` renders the grocery screen and binds controls
+to `states/groceries.py`. That state calls `backend/grocery_planner.py` to generate
+and save plans. Backend modules do not import Reflex, pages, state, or components,
+so other Python code can use them independently. State modules do not import pages
+or UI components. Shared form controls, the application shell, and nutrition rings
+live in `components/`; components used by just one screen stay with that page.
+
+To add a screen, create its page under `pages/`, add a state under `states/` when
+needed, and import/register the page and load handlers in `nutrispoke.py`.
+Keep reusable business logic and JSON access in `backend/`. Package `__init__.py`
+files intentionally avoid importing all submodules, keeping dependencies explicit.
+`paths.py` anchors storage to the project directory, so package depth does not
+change the location of existing data or `.env/variables.env`.
+
+Run the complete isolated suite with
+`python -m unittest discover -s tests -p "test_*.py"`.
+Run `reflex compile --dry` to check every registered page compiles.
+The tests use temporary storage and mocked Gemini clients; no API key is needed.
+
+## Performance checks
+
+Run `python scripts/benchmark_performance.py` for repeatable synthetic benchmarks,
+or append `--profile` for a cold report's Python profile. The script uses temporary
+data only: 730 meal days, 1,460 profile snapshots, and 365 grocery purchases. It
+makes no Gemini calls. Run
+`node --test tests/test_scroll_charts.cjs tests/test_target_reveal.cjs` for animation
+observer and target count-up tests alongside the Python suite.
+
+Local Windows results from November 29, 2026, using five repetitions per operation:
+
+| Repeated operation | Before, median | After, median | JSON reads before → after |
+| --- | ---: | ---: | ---: |
+| 90-day report | 338 ms | 24 ms | 456 → 0 |
+| Progress page load | 363 ms | 32 ms | 458 → 1 |
+| Six nutrient/weight switches | 2,536 ms | 219 ms | 2,747 → 6 |
+| Meal suggestion load | 186 ms | 13 ms | 731 → 1 |
+| Grocery purchase lookup | 73 ms | 17 ms | 366 → 0 |
+
+These are warm, in-process measurements, excluding imports, fixture creation,
+network transport, and browser rendering. "JSON reads" counts text-file reads;
+metadata checks still occur. Timings vary with filesystem and machine load. The
+script also prints the first call separately: cold reports still parse the selected
+records, and the first ID-index lookup must scan existing history. In the final run
+with newly created files, those first calls took about 1.2 seconds for a report,
+4.8 seconds for meal indexing, and 2.4 seconds for purchase indexing. Subsequent
+calls use the warm paths above. History-heavy page loaders run file/index work in
+worker threads to avoid blocking the backend event loop during these cold reads.
+
+Reports are cached by saved-file metadata and date, with at most six process-level
+reports and three time spans per Progress state. Edits, replacements, deletions,
+new purchases, session changes, and midnight invalidate the relevant results.
+Cached reports are copied before returning them, preventing accidental mutation.
+History ID indexes are bounded and reparse only new or changed files. Daily target
+lookups use binary search over sorted snapshots. App-dated purchase filenames let
+reports skip older records; legacy filenames still use the date inside the JSON.
+
+Progress switches update the chart in one event without reloading unchanged
+reports or resending unchanged purchase rows. Grocery working lists stay on the
+server: for 100 synthetic items, state JSON dropped from an equivalent original
+59,816 bytes to 30,415 bytes. Daily and overview rings share a state mixin rather
+than a parent/child state that loads unrelated daily-detail data with overview.
+
+The ring-animation observer scans the document once, then inspects only changed
+subtrees. It shares one visibility observer, releases removed charts, and avoids
+synchronous layout reads. Tests cover 100 unrelated DOM updates with no additional
+document scans. This does not measure browser FPS: animation frame times, actual
+mobile devices, network latency, and frontend bundle loading still need profiling
+when adding visual effects. Gemini generation remains dependent on external model
+latency and already runs as background work. Very large histories will eventually
+benefit from indexed database storage and paginated lists instead of JSON scans.
+
 ## Prototype navigation
 
-Opening `/` shows the intro page. Get Started begins a session-only setup flow: `/onboarding` (profile),
-`/personalize` (preferences), `/setup-targets`, then `/overview`. Setup has no
-main-menu navigation. Optional inputs can remain blank. New browser sessions
-start fresh; the first profile load clears saved prototype JSON, including
-generated data from previous sessions. Reloading within the same active session
-does not intentionally reset setup. There is no returning-user account or saved
-onboarding-completion flag.
+Opening `/` shows the intro page for a new installation. Get Started begins
+`/onboarding` (profile), `/personalize` (preferences), `/setup-targets`, then
+`/overview`. Optional inputs can remain blank. Setup completion and a local data
+identity are saved in `User Data/local_user.json`. Completed installations reopen
+at Overview across browser sessions and app restarts. This remains a single-user
+local prototype: browsers using the same installation share the profile, inventory,
+meal records, and purchase history. Existing session folders are retained; the first
+browser to use the updated app supplies the persistent data identity. Other older
+session folders are not automatically merged.
 
 The main menu has Overview, Profile, Preferences, Targets, Daily Tracking,
-Progress, Grocery, Meals, and Settings. Overview shows saved profile information,
-current calculated targets, and an explicitly labeled tracking illustration.
-Tracking and Progress are placeholders. `/profile` and `/preferences` reuse the
-setup forms with saved values, Save changes, and Cancel. Saving returns to
-Overview and recalculates targets. Changes invalidate saved grocery and meal
-data. Feature URLs redirect to the current setup step until setup is complete.
+Progress, Inventory, Grocery, Meals, and Settings. Overview shows current targets
+and nutrition from full recipes marked as made today. Daily Tracking extends
+those rings with a date picker, nutrient comparisons, and a meal breakdown.
+Progress offers 7, 30, and 90-day charts for calories, protein, carbs, fat, fiber,
+and weight. Nutrition bars use full recipes made, not portions eaten; values are
+AI estimates. Unrecorded days are gaps, and averages use recorded days only.
+Grocery history reports purchase dates, items, and weights. Prices are not saved,
+so monetary spending cannot be reported.
+
+Every successful profile or preferences save records a timestamped snapshot of
+the profile, preferences, and calculated unrounded targets in
+`User Data/profile_history.json`. The latest target on or before each chart date
+applies until the next change; multiple changes within a day use that day's last
+snapshot. Dates before the first snapshot have no historical target. An existing
+installation gets its first baseline on opening the updated app, without inventing
+past targets or weight measurements. Weight points come only from explicit Profile
+saves with a supplied weight, in kg; the last measurement each day is shown.
+Preference edits and default calculation weights do not create measurements.
+Repeated identical saves on the same day are deduplicated.
+
+`/profile` and `/preferences` reuse setup forms with saved values, Save changes,
+and Cancel. Saving recalculates targets and invalidates generated plans while
+preserving dated history. Feature URLs redirect to unfinished setup as needed.
 
 Settings provides a confirmed developer reset that deletes all JSON under
-`User Data`, including all session folders, and resets active form, target,
-grocery, meal, and navigation state, then returns to the intro page (`/`). Reset waits for active generation in that
-browser session to finish. Profile and preferences are still shared files, so
-this remains a single-user prototype; starting a fresh browser session or
-resetting affects the saved data used by other sessions.
+`User Data`, including dated history, identity, and all session folders. Reset
+returns to the intro page and waits for active generation in that browser session
+to finish. Ordinary setup and new browser sessions do not delete saved data.
 
-Run `python -m unittest discover -s tests -p test_navigation.py` for isolated
-setup-ordering, editing, invalidation, and reset tests. Run `reflex compile --dry`
-from this directory to check all pages compile.
+Run `python -m unittest discover -s tests -p test_tracking.py` for isolated reports,
+history, and persistence tests. Run `reflex compile --dry` from this directory to
+check all pages compile.
 
 ## Manual inventory
 
 The Inventory sidebar page (`/inventory`) manages stock independently of grocery
 and meal generation. All sessions share one central `User Data/inventory.json`
-file, with separate lists keyed by browser session token:
+file, with lists keyed by the persistent local data identity:
 
 ```json
 {"sessions": {"browser-token": [{"name": "Rice", "quantity_g": 500, "grocery_type": "dry_goods"}]}}
 ```
 
-The Reflex-independent backend is `Application/inventory.py`:
+The Reflex-independent backend is `nutrispoke/backend/inventory.py`:
 
 ```python
-from Application.inventory import add, remove, modify, get_inventory
+from nutrispoke.backend.inventory import add, remove, modify, get_inventory
+from nutrispoke.backend.user_history import data_session
+
+token = data_session()
 
 add("Rice", 500, "dry_goods", session_id=token)
 modify("Rice", -100, session_id=token)
@@ -61,16 +173,16 @@ A process lock prevents overlapping updates within this single-process prototype
 this is not a multi-worker storage system.
 
 Profile/preference edits and grocery or meal generation do not change manual
-inventory. The developer reset and fresh-session setup clear it with the rest of
-the prototype data. No generated grocery purchases are imported automatically.
-Run `python -m unittest discover -s tests -p test_inventory.py` for inventory tests.
+inventory. Recording a grocery purchase adds stock; marking a meal as made
+deducts its ingredients. The explicit developer reset clears inventory with the
+rest of the prototype data. Grocery and meal tests exercise these integrations.
 
 NutriSpoke estimates a daily calorie target and displays protein, carbohydrate, fat, and fiber targets. The estimates use the profile and personalization choices saved in `User Data/user_data.json` and `User Data/user_personalization_data.json`.
 
-The reusable backend is `Application/get_targets.py`, independent of Reflex:
+The reusable backend is `nutrispoke/backend/get_targets.py`, independent of Reflex:
 
 ```python
-from Application.get_targets import get_targets
+from nutrispoke.backend.get_targets import get_targets
 
 targets = get_targets()  # Load the two saved user-data files.
 # Or calculate from dictionaries already loaded by another backend:
@@ -83,7 +195,7 @@ The groceries page at `/groceries` calls `generate_weekly_plan`, `revise_weekly_
 
 ## Basic grocery planner
 
-`Application/grocery_planner.py` uses Google's `google-genai` SDK (`from google import genai`). Install the dependencies from `requirements.txt`, then add your API key and model name to `.env/variables.env`:
+`nutrispoke/backend/grocery_planner.py` uses Google's `google-genai` SDK (`from google import genai`). Install the dependencies from `requirements.txt`, then add your API key and model name to `.env/variables.env`:
 
 ```dotenv
 GEMINI_API_KEY=your-api-key
@@ -93,24 +205,40 @@ GEMINI_MODEL=gemini-3.6-flash
 The `.env/` folder is ignored by Git. `.env.example` documents the settings for other checkouts. The planner loads `.env/variables.env` automatically on each AI request using `python-dotenv`. Existing process environment variables take precedence. Both settings must be nonempty.
 
 ```python
-from Application.grocery_planner import (
+from nutrispoke.backend.grocery_planner import (
     generate_weekly_plan,
     revise_weekly_plan,
     record_purchase,
 )
+from nutrispoke.backend.user_history import data_session
 
-suggestion = generate_weekly_plan()
-suggestion = revise_weekly_plan("I don't like bananas. Replace them.")
-record_purchase(suggestion)
+token = data_session()
+suggestion = generate_weekly_plan(session_id=token)
+suggestion = revise_weekly_plan("I don't like bananas. Replace them.", session_id=token)
+inventory = record_purchase(suggestion, session_id=token)
 ```
 
-Generation reads the existing profile and preferences, multiplies daily calories, macros, and fiber by seven, and sends those targets, allergies, and diets to Gemini. The returned dictionary is saved to `User Data/weekly_suggestion.json`. Revision sends the saved suggestion and feedback with the current targets and restrictions, then overwrites the same file on success. `record_purchase(suggestion)` saves the supplied dictionary to `User Data/weekly_grocery_inventory.json`, replacing the previous inventory snapshot. It does not merge stock or track consumption.
+Generation reads the profile, preferences, and current inventory, then sends weekly
+nutrition targets and dietary restrictions to Gemini. A plan accounts for inventory
+already available and lists what still needs to be bought. Suggestions are saved
+under `User Data/sessions/<data-id>/weekly_suggestion.json`. Revision replaces that
+suggestion on success. `record_purchase` adds its items to inventory, saves a dated
+record in that data folder's `purchases/` directory, and returns the updated stock.
+A saved plan can be purchased only once.
 
-Each saved suggestion contains only `items`, `estimated_weekly_totals`, and `notes`. Targets, allergies, and diets are loaded from the user data files for each AI request and are not duplicated in the suggestion. Each item has `name`, `grocery_type`, `quantity_g`, `preparation`, and estimated calories, protein, carbs, fat, and fiber for the entire weekly quantity. The model assigns `grocery_type` as exactly one of `meat`, `dairy`, `produce`, or `dry_goods`; the schema and backend validation require a valid category for every item. Regenerate older saved plans that lack this field. Totals are summed in Python. All three functions return the dictionary they save. API keys and model names are read from configuration rather than passed into the functions.
+Saved suggestions include a plan ID, purchase items, inventory used, combined
+weekly nutrition totals, separate purchase and inventory totals, an inventory
+snapshot, and notes. Each purchase item has a name, grocery category, quantity in
+grams, preparation, and estimated nutrition for that whole quantity. Categories
+are `meat`, `dairy`, `produce`, and `dry_goods`; totals are summed in Python. API
+keys and model names are read from configuration rather than function arguments.
 
 This basic version checks JSON structure and numeric values; nutrition accuracy and dietary suitability depend on the AI response. It does not independently verify allergens, diet compatibility, or target adherence. Invalid responses and API failures leave the previous suggestion in place. Missing or malformed saved input raises an error rather than silently discarding restrictions.
 
-Run `python tests/test_backend_sprint2.py` for a live smoke test of all three planner functions. It uses the key and model in `.env/variables.env`, makes two Gemini requests, checks that revision replaces a selected food, and overwrites both weekly JSON files. The final summary shows input targets and restrictions, feedback, generated and revised nutrition totals and grocery quantities, and the save results. Importing the test file does not make API requests.
+Run `python -m unittest discover -s tests -p test_sprint_1.py` for Sprint 1
+onboarding, preferences, targets, and route tests. Run
+`python -m unittest discover -s tests -p test_sprint_2.py` for the combined Sprint 2
+grocery and meal planner tests, including inventory and reversible meal recording.
 
 ## Assumptions used for targets
 
