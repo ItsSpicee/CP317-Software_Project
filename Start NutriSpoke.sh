@@ -104,12 +104,19 @@ echo "Starting NutriSpoke. The first frontend build may take several minutes."
 echo "Keep this window open while using the app. Press Ctrl+C to stop."
 echo "Startup output is also saved to Application/reflex.log."
 opened=0
+port=3000
 .venv/bin/python -m reflex run --env prod --single-port 2>&1 | tee reflex.log | while IFS= read -r line; do
-    printf '%s\n' "${line//http:\/\/0.0.0.0:3000/http://127.0.0.1:3000}"
+    if [[ "$line" =~ run\ on\ port\ ([0-9]+) ]]; then
+        port="${BASH_REMATCH[1]}"
+    fi
+    if [[ "$line" =~ http://0\.0\.0\.0:([0-9]+) ]]; then
+        port="${BASH_REMATCH[1]}"
+    fi
+    printf '%s\n' "${line//http:\/\/0.0.0.0:${port}/http://127.0.0.1:${port}}"
     if [[ "$opened" -eq 0 && "$line" == *"App running at:"* ]]; then
         opened=1
         echo
-        echo "Working link: http://127.0.0.1:3000"
-        open "http://127.0.0.1:3000"
+        echo "Working link: http://127.0.0.1:${port}"
+        open "http://127.0.0.1:${port}"
     fi
 done

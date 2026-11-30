@@ -21,54 +21,75 @@ and styling, and local JSON files for prototype data storage.
 - Toshani Settivari
 - Bassil Obeidi
 
-## Quick start for evaluators (Windows)
+## How to run (for the TA)
 
-Prerequisites: Python 3.10 or newer (enable **Add Python to PATH** or install the
-Python launcher), 64-bit Windows (x64 or ARM64), and an internet connection for
-package downloads and AI requests. Extract the entire submission ZIP before running.
+Extract the whole project folder before starting. Do not run a launcher from
+inside a partial download. NutriSpoke has no username and no sign-in password.
+Open the app and use it. Leave encryption off unless you are specifically
+testing that optional setting.
 
-1. Double-click **Start NutriSpoke.bat** in the repository's top-level folder.
-2. Wait for setup and the frontend build to finish. The first launch can take
-   several minutes. The launcher creates `Application/.venv` and installs the
-   pinned Python requirements automatically; later launches reuse that environment.
-   If Node.js is missing from PATH, the launcher downloads an official portable
-   Node.js LTS copy (including npm) into `Application/.tools`, verifies its SHA-256
-   checksum, and reuses it on later launches. It updates PATH only for the launcher
-   and its child processes.
-3. Open the localhost URL printed in the window. Keep the window open while using
-   NutriSpoke. Press **Ctrl+C** to stop the server when finished.
+You need Python 3.10 or newer and an internet connection. The first launch
+installs Python packages and can take several minutes. Later launches are
+faster. No separate virtual-environment commands are required. Administrator
+access is not required.
 
-No manual venv activation or separate package-install commands are needed.
-The launcher uses a process-local PowerShell execution-policy override; it does
-not change the machine's execution-policy settings. Administrator access is not required.
+Grocery and meal generation also need a Gemini API key. Before the first
+launch, open `Application/.env.example`, paste the supplied key after
+`GEMINI_API_KEY=`, and save. Do not add quotes. The launcher copies that file
+to `Application/.env/variables.env` when the second file is missing. If the
+copy already exists, edit `variables.env` instead. Profile, inventory,
+targets, tracking, and progress work without a key.
 
-AI grocery and meal generation also require configuration: before the first
-launch, open `Application/.env.example` in a text editor and paste the supplied
-API key after `GEMINI_API_KEY=`. The Gemini model is already selected. The launcher
-automatically copies this template to `Application/.env/variables.env` when that
-file is missing. Existing `variables.env` settings are preserved; after the first
-launch, make any key changes directly in that file. The interface and manual
-features can be explored without these settings, but AI generation cannot work.
+### Windows
 
-If startup fails, read the error retained in the launcher window. Server startup
-output is saved to `Application/reflex.log`. After installing Python,
-close the launcher and open it again. Local data persists between runs in
-`Application/User Data`; this is a single-user prototype.
+Use a 64-bit Windows PC. When installing Python, enable **Add Python to PATH**
+or install the Python launcher.
 
-## Quick start on a Mac
+1. Double-click **Start NutriSpoke.bat** in the top folder of the project.
+2. Leave the window open while it installs packages and builds the site.
+   If Node.js is missing, the launcher downloads a portable Node.js copy into
+   `Application/.tools` and checks its SHA-256 checksum. It does not change
+   system settings.
+3. Open the address printed in the window. If the browser cannot open
+   `http://0.0.0.0:3000`, use **http://127.0.0.1:3000** instead.
+4. Press **Ctrl+C** in that window when you are finished.
 
-Prerequisites: Python 3.10 or newer and an internet connection. Do not
-double-click the Mac launcher. macOS treats a downloaded double-click script as
-an unsigned app and can warn that it may be malware.
+### Mac
 
-1. Open Terminal and move into the extracted project folder.
-2. Run `bash "Start NutriSpoke.sh"`.
-3. When the window prints the working link, open **http://127.0.0.1:3000**.
-   Keep Terminal open. Press **Ctrl+C** to stop.
+Do not double-click **Start NutriSpoke.sh**. macOS can block a downloaded
+double-clicked script and warn that it is from an unidentified developer.
+Start it from Terminal instead.
 
-The script creates `Application/.venv`, installs the pinned requirements, and
-downloads a portable Node.js copy only when Node.js is not already installed.
-The Windows file **Start NutriSpoke.bat** is unchanged.
+1. Open Terminal.
+2. Move into the extracted project folder. Example:
+
+   ```bash
+   cd ~/Downloads/CP317-Software_Project
+   ```
+
+3. Run:
+
+   ```bash
+   bash "Start NutriSpoke.sh"
+   ```
+
+4. Wait until the window prints **Working link:**, then open that exact
+   address. It is normally **http://127.0.0.1:3000**. If NutriSpoke was
+   already running, the link may use another port, such as
+   **http://127.0.0.1:3001**. Safari often cannot open `http://0.0.0.0:3000`
+   or `http://localhost:3000`.
+5. Leave Terminal open while using the app. Press **Ctrl+C** to stop.
+
+The Mac script creates `Application/.venv`, installs the pinned requirements,
+and downloads portable Node.js only when Node.js is not already installed.
+
+### If it does not start
+
+Read the message left in the launcher window. A copy of the server log is
+saved at `Application/reflex.log`. After installing Python, close the launcher
+and start it again. Saved data stays in `Application/User Data` between runs.
+This is a single-user prototype: one installation shares one profile,
+inventory, and history.
 
 ## Software description
 
@@ -149,7 +170,7 @@ test commands, and performance checks in more detail.
 | Interface | CSS and JavaScript for styling, charts, and animations |
 | AI generation | Google Gemini through the Google Gen AI Python SDK |
 | Persistence | Local JSON files for profiles, preferences, inventory, and history |
-| Startup | Windows batch and PowerShell scripts for setup and launch |
+| Startup | Windows batch launcher and Mac Terminal script for setup and launch |
 | Testing | Python unittest suites and JavaScript tests for interface behavior |
 
 NutriSpoke is a single-user local prototype. Browsers using the same installation
@@ -242,7 +263,8 @@ for storage, cryptographic settings, migration recovery, and verification detail
 - [Application](Application/): Website source code, assets, configuration, and tests.
 - [Deliverables](Deliverables/): Course project reports, backlogs, testing records,
   and demonstration materials.
-- [Start NutriSpoke.bat](Start%20NutriSpoke.bat): Windows startup launcher.
+- [Start NutriSpoke.bat](Start%20NutriSpoke.bat): Windows startup launcher. Double-click this file.
+- [Start NutriSpoke.sh](Start%20NutriSpoke.sh): Mac startup script. Run it with `bash "Start NutriSpoke.sh"`. Do not double-click it.
 
 For application structure, implementation details, and testing instructions,
 see the [internal application README](Application/README.md).
@@ -253,7 +275,8 @@ see the [internal application README](Application/README.md).
 CP317-Software_Project/
 |-- README.md                  # Project overview and evaluator instructions
 |-- LICENSE                    # MIT license
-|-- Start NutriSpoke.bat        # Windows startup launcher
+|-- Start NutriSpoke.bat        # Windows startup launcher (double-click)
+|-- Start NutriSpoke.sh         # Mac startup script (bash, do not double-click)
 |-- .gitignore                 # Excludes generated files and local data
 |-- Application/
 |   |-- README.md              # Internal application documentation
