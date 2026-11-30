@@ -410,7 +410,8 @@ class SecurityEventTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(navigations[0].name, '_redirect')
             self.assertEqual(navigations[0].payload['path'], '/overview')
             self.assertFalse(navigations[0].payload['external'])
-            self.assertEqual(len(updates), 1)
+            # One navigation update is followed by the fade and reveal updates.
+            self.assertEqual(len(updates), 3)
             # Navigation must not remount the initial loading/hydration screen.
             self.assertTrue((await self.state.get_state(self.security.SecurityState)).ready)
             from nutrispoke.states.navigation import NavigationState
@@ -437,6 +438,25 @@ class SecurityEventTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(navigation.initialized)
         self.assertTrue(navigation.complete)
         self.assertEqual(navigation.setup_step, 3)
+
+    async def test_welcome_is_hidden_for_returning_users_during_redirect(self):
+        from nutrispoke.pages.index import index
+
+        def find_completion_guard(node):
+            if isinstance(node, dict):
+                if '.complete_rx_state_' in node.get('cond_state', ''):
+                    return node
+                return next((found for value in node.values()
+                             if (found := find_completion_guard(value)) is not None), None)
+            if isinstance(node, list):
+                return next((found for value in node
+                             if (found := find_completion_guard(value)) is not None), None)
+            return None
+
+        guard = find_completion_guard(index().render())
+        self.assertIsNotNone(guard)
+        self.assertNotIn('From your goals to your kitchen', str(guard['true_value']))
+        self.assertIn('From your goals to your kitchen', str(guard['false_value']))
 
     async def test_same_page_unlock_refreshes_data_without_rehydrating(self):
         from nutrispoke.nutrispoke import app as real_app

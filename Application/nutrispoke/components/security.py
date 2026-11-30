@@ -108,9 +108,45 @@ def unlock_screen() -> rx.Component:
 
 def loading_screen(*, security_change: bool = False) -> rx.Component:
     """Use one stable full-page loading layout during hydration and security work."""
+    if security_change:
+        heading = rx.match(
+            SecurityState.transition_action,
+            ('lock', 'Locking your data'),
+            ('unlock', 'Unlocking your data'),
+            ('enable', 'Securing your data'),
+            ('disable', 'Updating encryption'),
+            ('reset', 'Starting fresh'),
+            'Updating data security',
+        )
+        artwork = rx.el.div(
+            rx.el.div(class_name='ns-data-stream ns-data-stream-in',
+                      custom_attrs={'data-stream-side': 'in'}),
+            rx.el.div(class_name='ns-data-stream ns-data-stream-out',
+                      custom_attrs={'data-stream-side': 'out'}),
+            rx.el.div(class_name='ns-lock-orbit ns-lock-orbit-outer'),
+            rx.el.div(class_name='ns-lock-orbit ns-lock-orbit-inner'),
+            rx.el.div(
+                rx.el.div(class_name='ns-lock-shackle'),
+                rx.el.div(rx.el.span(class_name='ns-lock-keyhole'), class_name='ns-lock-body'),
+                class_name='ns-lock-symbol',
+            ),
+            rx.el.div(rx.icon('shield-check', size=21, aria_hidden='true'),
+                      class_name='ns-lock-shield'),
+            class_name='ns-lock-animation', aria_hidden='true',
+            custom_attrs={
+                'data-action': SecurityState.transition_action,
+                'data-opening': rx.cond(
+                    SecurityState.transition_succeeded &
+                    ((SecurityState.transition_action == 'unlock') | (SecurityState.transition_action == 'disable')),
+                    'true', 'false'),
+            },
+        )
+    else:
+        heading = 'Loading NutriSpoke'
+        artwork = rx.icon('loader-circle', size=32, class_name='ns-security-spinner', aria_hidden='true')
     return rx.el.main(
-        rx.icon('loader-circle', size=32, class_name='ns-security-spinner', aria_hidden='true'),
-        rx.el.h1('Loading NutriSpoke'),
+        artwork,
+        rx.el.h1(heading),
         rx.el.p('Finishing active work and updating data security…' if security_change
                 else 'Preparing your saved settings…'),
         class_name=(rx.cond(SecurityState.fading,

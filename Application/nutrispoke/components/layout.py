@@ -27,7 +27,8 @@ from .nutrition import macro_donut, macro_legend_item
 from .security import protect, lock_button, loading_screen
 
 
-def page(*children, current: str = "", setup: bool = False, class_name: str = "") -> rx.Component:
+def page(*children, current: str = "", setup: bool = False, class_name: str = "",
+         hide_when_complete: bool = False) -> rx.Component:
     """Wrap page content in the setup or main application shell.
 
     Args:
@@ -35,6 +36,7 @@ def page(*children, current: str = "", setup: bool = False, class_name: str = ""
         setup: Whether to use the setup shell instead of the main navigation
             shell.
         class_name: CSS class names applied to the component.
+        hide_when_complete: Hide the welcome page while its overview redirect is pending.
         *children: Page components placed inside the application shell.
 
     Returns:
@@ -47,7 +49,7 @@ def page(*children, current: str = "", setup: bool = False, class_name: str = ""
         class_name="ns-hub-footer",
     )
     if setup:
-        return protect(rx.el.div(
+        shell = rx.el.div(
             rx.el.header(
                 rx.el.div(
                     rx.el.span("NutriSpoke", class_name="ns-mark"),
@@ -58,7 +60,12 @@ def page(*children, current: str = "", setup: bool = False, class_name: str = ""
                 class_name="ns-nav",
             ),
             rx.el.main(*children, class_name="ns-main"), footer, class_name="ns-page",
-        ))
+        )
+        if hide_when_complete:
+            shell = rx.cond(NavigationState.complete,
+                            rx.el.div(class_name="ns-security-screen", aria_hidden="true"),
+                            shell)
+        return protect(shell)
 
     links = [
         ("Overview", "/overview", "overview", "layout-dashboard"),
@@ -81,7 +88,9 @@ def page(*children, current: str = "", setup: bool = False, class_name: str = ""
         """
         return [
             rx.link(
-                rx.icon(icon, size=19, aria_hidden="true"), rx.el.span(label), href=href,
+                rx.el.span(rx.icon(icon, size=19, aria_hidden="true"),
+                           class_name="ns-sidebar-icon", aria_hidden="true"),
+                rx.el.span(label), href=href,
                 class_name="ns-sidebar-link is-active" if key == current else "ns-sidebar-link",
                 custom_attrs={"aria-current": "page"} if key == current else {}, underline="none",
             ) for label, href, key, icon in links

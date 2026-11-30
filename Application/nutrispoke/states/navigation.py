@@ -21,6 +21,7 @@ Contributors:
 ===============================================================================
 """
 
+import json
 import reflex as rx
 from ..backend import storage
 
@@ -44,6 +45,11 @@ class NavigationState(rx.State):
     complete: bool = False
     reset_confirmation: bool = False
     reset_error: str = ""
+
+    @rx.event
+    def navigation_finished(self, path: str):
+        """Tell the browser that the destination's page-load events finished."""
+        return rx.call_script(f"window.nutriNavigationReady?.({json.dumps(path)})")
 
     def _restore(self):
         """Restore setup progress and completion from the persistent local user."""

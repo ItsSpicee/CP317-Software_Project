@@ -745,10 +745,8 @@ class TestRoutesWired(unittest.TestCase):
             pages["personalize"].on_load[-1].fn,
             personalize.PreferencesState.load_setup.fn,
         )
-        self.assertIs(
-            pages["targets"].on_load[-1].fn,
-            TargetState.load_targets.fn,
-        )
+        self.assertTrue(any(getattr(event, "fn", None) is TargetState.load_targets.fn
+                            for event in pages["targets"].on_load))
 
 
 if __name__ == "__main__":

@@ -200,14 +200,14 @@ class TrackingTests(unittest.TestCase):
     def test_progress_state_switches_metrics_and_spans(self):
         from nutrispoke.states import tracking
         self.snapshot("2026-11-24", weight=80)
-        self.snapshot("2026-11-28", weight=79)
+        self.snapshot("2026-11-28", weight=79, calories=2219.0922242225)
         self.meal()
         state = tracking.ProgressState(_reflex_internal_init=True)
         with patch.object(tracking, "data_session", return_value="alice"):
             asyncio.run(tracking.ProgressState.load_progress.fn(state))
             self.assertEqual(state.error, "")
             self.assertEqual(state.chart[-1]["Recorded"], 500)
-            self.assertEqual(state.chart[-1]["Target"], 2000)
+            self.assertEqual(state.chart[-1]["Target"], 2219.1)
             asyncio.run(tracking.ProgressState.choose_nutrient.fn(state, "weight"))
             self.assertEqual(state.target, "-1.0 kg")
             self.assertEqual(state.metric_unit, "kg")

@@ -105,6 +105,8 @@ async def refresh_clients(action: str = 'lock', *, navigate: bool = False,
                 # the old page briefly mounts its separate setup loading view.
                 security.changing = True
                 security.fading = False
+                security.transition_action = action
+                security.transition_succeeded = True
             delta = await root._get_resolved_delta()
             # App.modify_state normally emits this delta on exit. Send it with
             # the route event in one update instead, then avoid a duplicate emit.
@@ -132,6 +134,9 @@ async def _set_clients_transition(*, changing: bool, fading: bool):
             security = await root.get_state(SecurityState)
             security.changing = changing
             security.fading = fading
+            if not changing:
+                security.transition_action = ''
+                security.transition_succeeded = False
             delta = await root._get_resolved_delta()
             root._clean()
             if token in connected:
@@ -146,6 +151,8 @@ class SecurityState(rx.State):
     locked: bool = True
     changing: bool = False
     fading: bool = False
+    transition_action: str = ''
+    transition_succeeded: bool = False
     error: str = ''
     storage_error: str = ''
     reset_confirmation: bool = False
@@ -193,9 +200,13 @@ class SecurityState(rx.State):
             async with self:
                 self.changing = True
                 self.fading = False
+                self.transition_action = action
+                self.transition_succeeded = False
                 self.error = ''
             await storage.run_in_thread(lambda: owner.change(action, password, prepared=True))
             succeeded = True
+            async with self:
+                self.transition_succeeded = True
         except Exception as exc:
             # Never include passwords, form contents, or arbitrary backend errors.
             message = str(exc) if isinstance(exc, storage.StorageError) else 'The data operation failed. Your last committed data was preserved; retry or restore a backup.'
@@ -233,6 +244,8 @@ class SecurityState(rx.State):
                     self.storage_error = status['error']
                     self.changing = False
                     self.fading = False
+                    self.transition_action = ''
+                    self.transition_succeeded = False
                     self.error = message
         if succeeded:
             # refresh_clients owns navigation for every connected browser.

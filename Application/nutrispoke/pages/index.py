@@ -46,5 +46,5 @@ def index() -> rx.Component:
             class_name="ns-journey",
             aria_label="How NutriSpoke works",
         ),
-        setup=True,
+        setup=True, hide_when_complete=True,
     )

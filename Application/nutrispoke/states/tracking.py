@@ -188,8 +188,9 @@ class ProgressState(rx.State):
                 span = self.span
                 self._reports[span] = await storage.run_in_thread(lambda: data.history_report(session_id, int(span)))
             report = self._reports[self.span]
-            self.chart = [{"date": row["date"], "Recorded": row[self.nutrient],
-                           "Target": row["targets"][self.nutrient] if row["targets"] and self.nutrient != "weight" else None}
+            self.chart = [{"date": row["date"],
+                           "Recorded": round(row[self.nutrient], 1) if row[self.nutrient] is not None else None,
+                           "Target": round(row["targets"][self.nutrient], 1) if row["targets"] and self.nutrient != "weight" else None}
                           for row in report["series"]]
             self.has_meals = report["logged_days"] > 0
             if self.nutrient == "weight":
