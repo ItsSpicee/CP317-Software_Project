@@ -21,7 +21,7 @@ and styling, and local JSON files for prototype data storage.
 - Toshani Settivari
 - Bassil Obeidi
 
-## How to run (for the TA)
+## How to run
 
 Extract the whole project folder before starting. Do not run a launcher from
 inside a partial download. NutriSpoke has no username and no sign-in password.
