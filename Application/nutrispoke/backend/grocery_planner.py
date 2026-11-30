@@ -27,6 +27,7 @@ Contributors:
 """
 
 import json
+from . import storage
 import math
 import os
 from datetime import datetime
@@ -162,7 +163,7 @@ def _read_json(path: Path) -> dict:
             an object.
         OSError: If the requested file cannot be read or saved.
     """
-    value = json.loads(path.read_text(encoding="utf-8"))
+    value = storage.read_json(path)
     if not isinstance(value, dict):
         raise ValueError(f"{path.name} must contain a JSON object.")
     return value
@@ -466,15 +467,7 @@ def _save_json(path: Path, value: dict) -> None:
     Raises:
         OSError: If the requested file cannot be read or saved.
     """
-    text = json.dumps(value, indent=4, ensure_ascii=False, allow_nan=False) + "\n"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # End in .json so the dev server does not reload and interrupt every browser.
-    temporary = path.with_name(f".{path.stem}.{uuid4().hex}.tmp.json")
-    try:
-        temporary.write_text(text, encoding="utf-8")
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    storage.write_json(path, value)
 
 
 def _save_suggestion(response: dict, stock: list[dict], session_id: str | None = None) -> dict:
@@ -510,6 +503,7 @@ def _save_suggestion(response: dict, stock: list[dict], session_id: str | None =
     return suggestion
 
 
+@storage.operation
 def generate_weekly_plan(session_id: str | None = None) -> dict:
     """Generate and save a weekly grocery plan using current inventory.
 
@@ -532,6 +526,7 @@ def generate_weekly_plan(session_id: str | None = None) -> dict:
     return _save_suggestion(response, stock, session_id)
 
 
+@storage.operation
 def revise_weekly_plan(user_feedback: str, session_id: str | None = None) -> dict:
     """Revise and replace a saved grocery plan using user feedback.
 
@@ -605,6 +600,7 @@ def is_purchased(suggestion: dict, session_id: str | None = None) -> bool:
     ) is not None
 
 
+@storage.operation
 def record_purchase(suggestion: dict, session_id: str | None = None) -> list[dict]:
     """Add a grocery plan to inventory once and save its purchase record.
 
@@ -654,17 +650,16 @@ def record_purchase(suggestion: dict, session_id: str | None = None) -> list[dic
     return stock
 
 
+@storage.operation
 def invalidate_weekly_plan() -> None:
     """Delete outdated planner files while preserving dated history."""
     for filename in ("weekly_suggestion.json", "weekly_grocery_inventory.json", "meal_suggestions.json", "selected_meals.json"):
-        (USER_DATA_FOLDER / filename).unlink(missing_ok=True)
+        storage.delete(USER_DATA_FOLDER / filename)
     sessions = USER_DATA_FOLDER / "sessions"
-    if not sessions.is_dir():
-        return
     # Changing preferences invalidates plans, but preserves purchase history.
     for filename in ("weekly_suggestion.json", "weekly_grocery_inventory.json", "meal_suggestions.json", "selected_meals.json"):
-        for path in sessions.glob(f"*/{filename}"):
-            path.unlink(missing_ok=True)
+        for path in storage.glob(sessions, f"*/{filename}"):
+            storage.delete(path)
 
 
 def read_saved_suggestion(path: Path) -> dict | None:
@@ -677,7 +672,7 @@ def read_saved_suggestion(path: Path) -> dict | None:
         The validated plan, or None when it cannot be read or used.
     """
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        value = storage.read_json(path)
     except (OSError, json.JSONDecodeError):
         return None
     try:

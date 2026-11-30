@@ -127,8 +127,8 @@ Repeated identical saves on the same day are deduplicated.
 and Cancel. Saving recalculates targets and invalidates generated plans while
 preserving dated history. Feature URLs redirect to unfinished setup as needed.
 
-Settings provides a confirmed developer reset that deletes all JSON under
-`User Data`, including dated history, identity, and all session folders. Reset
+Settings provides a confirmed reset that deletes saved records and encryption
+settings under `User Data`, including dated history and identity. Reset
 returns to the intro page and waits for active generation in that browser session
 to finish. Ordinary setup and new browser sessions do not delete saved data.
 
@@ -139,8 +139,9 @@ check all pages compile.
 ## Manual inventory
 
 The Inventory sidebar page (`/inventory`) manages stock independently of grocery
-and meal generation. All sessions share one central `User Data/inventory.json`
-file, with lists keyed by the persistent local data identity:
+and meal generation. All sessions share one logical `User Data/inventory.json`
+record, with lists keyed by the persistent local data identity. It is a physical
+JSON file in legacy plaintext mode and a vault record after encryption is enabled:
 
 ```json
 {"sessions": {"browser-token": [{"name": "Rice", "quantity_g": 500, "grocery_type": "dry_goods"}]}}
@@ -307,6 +308,175 @@ The browser fields provide numeric limits, and the server checks submitted value
 | Fiber | 0–100 g/day |
 
 The height and weight fields accept either metric or imperial units and are converted before the metric limits are applied.
+
+## Data encryption implementation
+
+Optional password-based encryption is implemented in `backend/storage.py`.
+`states/security.py` coordinates the UI and enforces access through Reflex
+middleware, and `components/security.py` supplies shared forms and the unlock
+screen. No password or key is a Reflex state variable.
+
+### User workflow
+
+| Action | Behavior |
+| --- | --- |
+| Enable in Settings | Enter and confirm a passphrase of at least 5 characters and acknowledge that it cannot be recovered. Existing records are migrated before enablement completes. |
+| Use the unlocked app | Existing features use dictionaries normally; every persisted change is encrypted. |
+| Lock app | The shared header button waits for active work, clears the live key, and clears personal state across connected and retained browser sessions. |
+| Restart the server | Encrypted storage starts locked. The password must be entered before profile restoration or feature events can access data. |
+| Disable in Settings | Enter the current password and acknowledge plaintext storage; the complete dataset is atomically saved in plaintext. |
+| Reset encryption in Settings | Confirm a password-free destructive reset that erases encrypted data and turns encryption off. |
+| Erase from unlock screen | Confirm destructive erasure without the password, then begin onboarding with encryption disabled. |
+
+Closing a browser does not stop the server or clear its key. Lock or stop the
+server before leaving an unlocked installation unattended. Locking, unlocking,
+and resetting affect the entire local installation, not an individual account.
+
+### Storage boundary and vault layout
+
+The persistence layer exposes `read_json`, `write_json`, `exists`, `delete`,
+`glob`, and `signature` for logical record paths. Backend calculations, inventory,
+planners, profile loaders, history reports, and history indexes all use this
+boundary. Missing records preserve their existing defaults, but a locked or
+damaged vault raises `StorageError`/`LockedError` and cannot be mistaken for a
+missing profile or an empty installation.
+
+Before first enablement, existing JSON files work unchanged. Enabling collects
+all legacy records, including older session folders, into one authenticated
+dataset at `User Data/.nutrispoke-vault`. Its encrypted payload contains the
+mapping from logical JSON paths to their original values. Logical paths such as
+`inventory.json` still identify records to the backend but are no longer physical
+plaintext files. This single-vault design gives migration one atomic commit point
+instead of switching encryption mode across many separate files.
+
+After disabling encryption, the same vault holds a plaintext record mapping;
+the original per-record files are not recreated. It remains readable JSON, works
+through the same persistence layer, and can be encrypted again. Reset removes
+managed storage and returns to the original per-file plaintext mode.
+
+`User Data/.nutrispoke-storage` is a nonsecret marker that detects a missing active
+vault and records an incomplete reset. Both files and managed temporary files
+are ignored by Git. An existing damaged vault, unsupported format, missing vault
+with a marker, or incomplete reset blocks normal access rather than silently
+falling back to plaintext. Reset remains available for recovery.
+
+### Password derivation and authenticated encryption
+
+Argon2id derives a 32-byte key from the password and a randomly generated 16-byte
+salt. The fixed parameters are 64 MiB of memory, three iterations, and four lanes.
+The public salt and versioned derivation settings are saved in the vault header;
+no password, password hash, or encryption key is written to disk. Identical
+passwords on different installations produce different keys. The parameters
+follow the memory-constrained option in
+[RFC 9106](https://www.rfc-editor.org/rfc/rfc9106.html#section-4).
+
+AES-256-GCM, provided by `cryptography`, encrypts the complete record mapping.
+Each save generates a fresh random 12-byte nonce and stores the resulting
+ciphertext and authentication tag. Format, encryption mode, salt, and derivation
+settings are authenticated as associated data. Since logical paths and values
+are encrypted together, moving individual records within the payload invalidates
+authentication. Authentication failure does not overwrite the previous data.
+See the library's
+[authenticated encryption reference](https://cryptography.io/en/stable/hazmat/primitives/aead/).
+
+Unlock derives a candidate key and authenticates the complete dataset. Successful
+decryption is the password check; an additional password hash is unnecessary.
+Repeated failed unlocks incur delays up to 30 seconds. Derivation parameters are
+validated before expensive work. Someone who copies the files can still make
+offline password guesses, so a strong passphrase matters.
+
+The key and decrypted record map live only in the server-side storage service.
+The runtime user-data directory is excluded from development hot reload so vault
+and temporary-file writes do not restart the backend and discard the live key.
+Password inputs are unbound form fields, are cleared on submit, and are not
+placed in application state, browser storage, URLs, or application log messages.
+The key is derived once per unlock and reused for file operations. Python cannot
+guarantee that discarding references securely zeroes every copy in memory.
+
+### Atomic writes and migration recovery
+
+Saves serialize and encrypt in memory, flush a sibling temporary file, then
+atomically replace the vault. A failed replacement preserves the prior committed
+dataset. Encryption never creates a plaintext working directory or relies on a
+shutdown handler. Existing inventory/purchase and meal/history rollback behavior
+is retained; it is not a new multi-file transaction guarantee.
+
+Enablement encrypts and verifies the collected records before committing the
+vault. Only after that commit are superseded plaintext JSON and interrupted-save
+temporary files removed. If interrupted before commit, legacy data remains
+authoritative. If interrupted afterward, the vault is authoritative and the next
+successful unlock retries cleanup. Cleanup failure leaves access locked and
+reports an error rather than announcing successful protection. Disabling
+encryption uses one atomic replacement with a plaintext payload, leaving the
+encrypted source intact if that replacement fails.
+
+Reset first writes an incomplete-reset marker, then removes legacy data,
+managed temporary files, the vault, and finally the marker. A partial failure
+stays blocked after restart; retrying reset can finish it without a password.
+Reset does not remove API configuration, downloaded tools, or the application.
+Atomic replacement and flushing address process interruptions; backups are still
+needed for disk failure, filesystem corruption, or lost files.
+
+### Event gating, background work, and cache clearing
+
+Reflex is configured to use its memory state manager, and security middleware
+rejects other state-manager modes. Obsolete files in the known `.states` folders
+are removed as part of encryption cleanup. This application is designed for one
+local backend process; multiple workers or independent simultaneous server
+processes sharing a data folder are not supported.
+
+Middleware runs before hydration and feature events. Locked clients can submit
+unlock and explicit reset controls but cannot invoke ordinary feature handlers,
+including forged form submissions or automatic setters. Page wrappers also hide
+the application until authoritative security status has loaded.
+
+A server-wide coordinator registers full asynchronous event lifetimes and
+inventory/planner mutations. Security changes stop new work and wait for active
+operations, including AI requests and their state updates, to finish. The worker
+helper carries operation context into threads so already-running work can drain.
+History/report caches are cleared after security operations, and vault
+signatures include a security epoch to invalidate old cached results.
+
+Lock/reset clears public fields and backend working lists in connected client
+states as well as state retained for disconnected browsers. Lock reveals the
+unlock view without navigation. Other successful changes send the cleared state
+and an in-app redirect together, without reloading the browser or remounting its
+startup screen. Same-route navigation explicitly refreshes the page's data.
+Security operations show one loading screen for at least two seconds, then fade
+it out over 300 ms. Middleware replaces stale background deltas instead of
+allowing them to repopulate a locked client.
+
+### Protection limits and verification
+
+Encryption protects the saved personal dataset while the app is locked or stopped.
+It does not protect an unlocked browser, malware, privileged process-memory access,
+browser screenshots, historical plaintext backups, or restoration of an older
+valid vault. Deletion does not guarantee forensic erasure of disk blocks or synced
+copies. Gemini API credentials remain outside this personal-record encryption
+scope, and requested AI planning still sends relevant information to Gemini.
+
+`tests/test_security.py` covers migration and cleanup, encrypted persistence,
+restart locking, wrong passwords, tampering, bounded derivation metadata, failed
+saves, disable/re-enable, passwordless confirmed reset, partial-reset recovery,
+logical history indexing, inventory rollback, operation coordination, client-state
+clearing, and the Reflex event boundary. Run from `Application`:
+
+```powershell
+python -m unittest discover -s tests -p 'test_security.py'
+```
+
+Whole-vault saves serialize and encrypt the complete history. Reads reuse an
+in-memory dataset while unlocked, but write cost grows with saved history size.
+Measure representative datasets before making latency guarantees or scaling the
+prototype to large histories.
+
+A synthetic local benchmark with 1,097 records (730 meal days, 365 purchases,
+and 1,460 profile snapshots within a history record) produced a 733 KB JSON
+dataset and a 978 KB encrypted vault. Median full-operation times were 367 ms
+for unlock, 541 ms for a whole-vault save, and 2.97 ms for a cached profile read.
+These measurements include serialization and filesystem work, rather than only
+cryptography, and are specific to the development machine. They do not measure
+browser responsiveness or guarantee performance on an evaluator's computer.
 
 ## Boring Disclaimer
 

@@ -22,6 +22,7 @@ Contributors:
 """
 
 import json
+from ..backend import storage
 import math
 
 import reflex as rx
@@ -132,8 +133,7 @@ class ProfileState(rx.State):
     def load_saved_profile(self):
         """Restore supported saved profile values and clear field errors."""
         try:
-            with open(USER_DATA_FOLDER / "user_data.json", "r", encoding="utf-8") as f:
-                saved = json.load(f)
+            saved = storage.read_json(USER_DATA_FOLDER / "user_data.json")
         except (OSError, json.JSONDecodeError):
             saved = {}
         if not isinstance(saved, dict):
@@ -362,7 +362,7 @@ class ProfileState(rx.State):
 
         profile_path = USER_DATA_FOLDER / "user_data.json"
         try:
-            previous = json.loads(profile_path.read_text(encoding="utf-8"))
+            previous = storage.read_json(profile_path)
         except (OSError, json.JSONDecodeError):
             previous = None
         try:

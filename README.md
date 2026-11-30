@@ -142,6 +142,86 @@ share its saved profile, inventory, and history. Local data persists across
 restarts, and Settings provides a confirmation step before resetting saved data.
 AI generation requires an internet connection and a configured Gemini API key.
 
+## Data security methodology
+
+### Local data and user control
+
+NutriSpoke handles profile measurements, dietary preferences, inventory, and meal
+and purchase history. These records can reveal personal habits and health-related
+information. The application stores them locally and offers optional password-based
+encryption, a manual lock, and confirmed deletion.
+
+Encryption starts disabled so users can explore the prototype without creating
+a password. In that mode, saved records are readable plaintext. Runtime data and
+local secrets are excluded from Git, optional profile fields can remain blank,
+and Settings provides a reset. Git exclusions prevent accidental tracking of
+matching untracked files; they do not encrypt files or remove previously shared
+copies. Synthetic data is recommended for demonstrations and evaluation.
+
+### Optional password-based encryption
+
+In Settings, choose **Enable data encryption**, enter and confirm a passphrase
+of at least 5 characters, and acknowledge that it cannot be recovered. The app
+encrypts existing personal records, including older history and session data,
+and removes their superseded plaintext copies before reporting success.
+
+The app uses Argon2id to derive an encryption key from the password and a saved
+random salt, and AES-256-GCM to encrypt and authenticate the saved dataset. The
+salt is public and gives different installations different keys even when the
+passwords match. The password and derived key are not saved to disk.
+
+While unlocked, the server holds the key in memory and decrypts records as needed.
+Every saved change is encrypted immediately into a single local vault, so
+protection does not depend on a clean shutdown. Failed authentication does not
+overwrite saved records, and failed vault replacements preserve the last
+committed copy. Interrupted migration cleanup is retried on unlock.
+
+### Locking, reopening, and disabling encryption
+
+After restarting the server, enter the same password on the unlock screen before
+accessing saved records. The **Lock app** button appears in the shared header
+while encryption is enabled. It waits for active work, clears the live key and
+personal application caches, and returns connected browsers to the unlock screen.
+Closing a browser tab alone does not lock the still-running Python server.
+
+Disabling encryption in Settings requires the password again and explicit
+confirmation that files will become readable plaintext. The records are retained
+in a plaintext vault that can be encrypted again later. Locking and unlocking
+apply to the entire local installation, rather than individual browser accounts.
+
+### Forgotten passwords and reset
+
+There is no password recovery or hidden backup key. Forgetting the password means
+losing access to the encrypted records. The unlock screen offers **Erase data
+and start over**, requiring destructive confirmation but no password. Settings
+also offers **Reset encryption** while encryption is enabled. That option
+permanently erases encrypted records and turns encryption off; it does not
+recover or decrypt them. Both actions return to onboarding and affect every
+connected browser.
+
+Reset and security changes coordinate with background work so an AI result cannot
+save old data after a completed reset. A partial reset remains blocked and can be
+retried. Keep backups of the vault and its storage marker if retaining the data
+matters; encryption does not prevent disk failure or accidental deletion.
+
+### External processing and protection limits
+
+Local storage does not mean all information stays on the computer. Requesting AI
+grocery or meal suggestions sends relevant planning information, including
+nutrition targets, dietary restrictions, and available inventory, to Google
+Gemini. Encryption of saved files does not prevent that requested processing or
+protect information after it reaches the external service.
+
+Encryption protects the saved personal dataset while locked or stopped. It does
+not protect an unlocked app from someone using the computer, malware, browser
+copies, or privileged access to memory. Existing plaintext backups are not
+retroactively protected, and deleting files cannot guarantee forensic erasure
+from disks or synced folders. Gemini API credentials need separate protection
+and are outside this personal-record encryption scope.
+
+See the [internal encryption documentation](Application/README.md#data-encryption-implementation)
+for storage, cryptographic settings, migration recovery, and verification details.
+
 ## Repository contents
 
 - [Application](Application/): Website source code, assets, configuration, and tests.

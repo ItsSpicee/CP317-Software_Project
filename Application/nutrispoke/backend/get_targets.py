@@ -22,6 +22,7 @@ Contributors:
 """
 
 import json
+from . import storage
 import math
 from pathlib import Path
 
@@ -61,8 +62,7 @@ def _load_json(path: Path) -> dict:
         fails.
     """
     try:
-        with open(path, "r", encoding="utf-8") as f:
-            value = json.load(f)
+        value = storage.read_json(path)
     except (OSError, json.JSONDecodeError):
         return {}
     return value if isinstance(value, dict) else {}

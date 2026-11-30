@@ -22,6 +22,7 @@ Contributors:
 """
 
 import json
+from ..backend import storage
 import math
 
 import reflex as rx
@@ -65,8 +66,7 @@ class PreferencesState(rx.State):
     def load_saved_preferences(self):
         """Restore supported saved preferences values and clear field errors."""
         try:
-            with open(USER_DATA_FOLDER / "user_personalization_data.json", "r", encoding="utf-8") as f:
-                saved_data = json.load(f)
+            saved_data = storage.read_json(USER_DATA_FOLDER / "user_personalization_data.json")
         except (OSError, json.JSONDecodeError):
             saved_data = {}
         if not isinstance(saved_data, dict):
@@ -259,7 +259,7 @@ class PreferencesState(rx.State):
 
         preferences_path = USER_DATA_FOLDER / "user_personalization_data.json"
         try:
-            previous = json.loads(preferences_path.read_text(encoding="utf-8"))
+            previous = storage.read_json(preferences_path)
         except (OSError, json.JSONDecodeError):
             previous = None
         try:

@@ -25,6 +25,7 @@ Contributors:
 """
 
 import json
+from . import storage
 import math
 import os
 from datetime import datetime
@@ -244,7 +245,7 @@ def _read_json(path: Path) -> dict:
             an object.
         OSError: If the requested file cannot be read or saved.
     """
-    value = json.loads(path.read_text(encoding="utf-8"))
+    value = storage.read_json(path)
 
     if not isinstance(value, dict):
         raise ValueError(f"{path.name} must contain a JSON object.")
@@ -332,7 +333,7 @@ def get_made_meals(session_id: str, day: str | None = None) -> list[dict]:
             validation.
     """
     path = made_meals_path(session_id, day)
-    if not path.exists():
+    if not storage.exists(path):
         return []
     meals = _read_json(path).get("meals")
     if not isinstance(meals, list) or any(not isinstance(meal, dict) for meal in meals):
@@ -350,21 +351,7 @@ def _save_json(path: Path, value: dict) -> None:
     Raises:
         OSError: If the requested file cannot be read or saved.
     """
-    text = json.dumps(
-        value,
-        indent=4,
-        ensure_ascii=False,
-        allow_nan=False,
-    ) + "\n"
-
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.stem}.{uuid4().hex}.tmp.json")
-
-    try:
-        temporary.write_text(text, encoding="utf-8")
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    storage.write_json(path, value)
 
 
 def _require_session_id(session_id: str | None) -> str:
@@ -654,6 +641,7 @@ def _save_meals(response: dict, session_id: str | None = None) -> dict:
     return result
 
 
+@storage.operation
 def generate_meal_suggestions(meal_type: str, *, session_id: str | None = None) -> dict:
     """Generate and save one requested meal from available ingredients.
 
@@ -716,6 +704,7 @@ def load_meal_suggestion(session_id: str) -> dict:
     return result
 
 
+@storage.operation
 def mark_meal_made(meal_id: str, *, session_id: str) -> dict:
     """Consume a recipe once and append it to today's meal history.
 
@@ -766,6 +755,7 @@ def mark_meal_made(meal_id: str, *, session_id: str) -> dict:
         return {"meal": completed, "inventory": updated}
 
 
+@storage.operation
 def unmark_meal_made(meal_id: str, *, session_id: str) -> list[dict]:
     """Remove a completed meal and restore the quantities consumed.
 

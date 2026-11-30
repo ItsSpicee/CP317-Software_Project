@@ -44,6 +44,7 @@ from .states.preferences import PreferencesState
 from .states.profile import ProfileState
 from .states.targets import TargetState
 from .states.tracking import DailyTrackingState, ProgressState
+from .states.security import SecurityMiddleware
 
 
 app = rx.App(
@@ -52,8 +53,10 @@ app = rx.App(
         "https://fonts.googleapis.com/css2|family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Instrument+Serif:ital@0;1&display=swap",
         "/styles.css",
     ],
-    head_components=[rx.script(src="/scroll-charts.js"), rx.script(src="/target-reveal.js")],
+    head_components=[rx.script(src="/scroll-charts.js"), rx.script(src="/target-reveal.js"),
+                     rx.script(src="/password-match.js")],
 )
+app.add_middleware(SecurityMiddleware(), index=0)
 app.add_page(index, title="NutriSpoke", on_load=NavigationState.start)
 app.add_page(onboarding, route="/onboarding", title="Set up profile | NutriSpoke",
              on_load=[NavigationState.guard_profile, ProfileState.load_setup])

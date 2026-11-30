@@ -25,6 +25,7 @@ import json
 import math
 
 import reflex as rx
+from ..backend import storage
 
 from ..backend import get_targets as nutrition
 from ..backend import grocery_planner, meal_planner
@@ -79,6 +80,7 @@ class OverviewState(rx.State):
     inventory_counts: dict[str, int] = {key: 0 for key, _label in INVENTORY_LABELS}
 
     @rx.event
+    @storage.operation
     async def load_overview(self):
         """Load saved profile, targets, inventory counts, and today's meal summaries."""
         profile = nutrition._load_json(nutrition.USER_DATA_FOLDER / "user_data.json")
@@ -98,7 +100,7 @@ class OverviewState(rx.State):
         session_id = data_session(self.rx_router_session.client_token or "")
         suggestion = _read_suggestion(grocery_planner.suggestion_path(session_id))
         self.grocery_counts = {key: 0 for key, _label in INVENTORY_LABELS}
-        purchased = suggestion is not None and await rx.run_in_thread(
+        purchased = suggestion is not None and await storage.run_in_thread(
             lambda: grocery_planner.is_purchased(suggestion, session_id)
         )
         if suggestion is None or purchased:

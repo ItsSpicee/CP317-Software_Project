@@ -22,6 +22,7 @@ Contributors:
 """
 
 import json
+from . import storage
 from bisect import bisect_right
 from datetime import datetime
 from pathlib import Path
@@ -51,7 +52,7 @@ def _read(path: Path, default):
             supplied form source is unsupported.
     """
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return storage.read_json(path)
     except FileNotFoundError:
         return default
     except (json.JSONDecodeError, UnicodeError) as exc:
@@ -68,14 +69,7 @@ def _save(path: Path, value) -> None:
     Raises:
         OSError: If user data or history cannot be written.
     """
-    text = json.dumps(value, indent=2, allow_nan=False, ensure_ascii=False) + "\n"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.stem}.{uuid4().hex}.tmp.json")
-    try:
-        temporary.write_text(text, encoding="utf-8")
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    storage.write_json(path, value)
 
 
 def local_user(browser_token: str = "") -> dict:
@@ -164,6 +158,7 @@ def snapshots() -> list[dict]:
     return sorted(rows, key=lambda row: row["saved_at"])
 
 
+@storage.operation
 def save_user_data(source: str, payload: dict) -> None:
     """Save a form and its dated target snapshot with rollback on failure.
 
@@ -201,7 +196,7 @@ def save_user_data(source: str, payload: dict) -> None:
                 _save(USER_DATA_FOLDER / "profile_history.json", [*rows, snapshot])
         except Exception:
             if previous is None:
-                path.unlink(missing_ok=True)
+                storage.delete(path)
             else:
                 _save(path, previous)
             raise
@@ -227,7 +222,7 @@ def targets_on(day: str, rows: list[dict] | None = None) -> dict | None:
 def ensure_baseline() -> None:
     """Create today's baseline history for an existing installation."""
     with _LOCK:
-        if (USER_DATA_FOLDER / "profile_history.json").exists():
+        if storage.exists(USER_DATA_FOLDER / "profile_history.json"):
             return
-        if (USER_DATA_FOLDER / "user_data.json").exists() and (USER_DATA_FOLDER / "user_personalization_data.json").exists():
+        if storage.exists(USER_DATA_FOLDER / "user_data.json") and storage.exists(USER_DATA_FOLDER / "user_personalization_data.json"):
             save_user_data("preferences", _read(USER_DATA_FOLDER / "user_personalization_data.json", {}))

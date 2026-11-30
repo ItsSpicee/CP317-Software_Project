@@ -21,6 +21,66 @@ Contributors:
 ===============================================================================
 */
 
+.ns-security-screen {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 20px;
+  background: #f3f0ea;
+  color: #1a1916;
+}
+.ns-security-spinner { animation: ns-security-spin 0.85s linear infinite; color: #1c3c34; }
+.ns-security-loading { opacity: 1; transition: opacity 300ms ease-out; }
+.ns-security-loading.is-leaving { opacity: 0; pointer-events: none; }
+@keyframes ns-security-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .ns-security-spinner { animation: none; }
+  .ns-security-loading { transition: none; }
+}
+.ns-security-card, .ns-security-settings {
+  width: 100%;
+  max-width: 640px;
+  padding: 28px;
+  background: #fbfaf7;
+  border: 1px solid #e3dcd2;
+  border-radius: 18px;
+}
+.ns-security-settings { max-width: none; margin-block: 24px; }
+.ns-security-reset { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.ns-security-reset h3 { margin: 0; font-size: .95rem; }
+.ns-security-reset > p { margin: .4rem 0 .85rem; color: var(--muted); font-size: .85rem; }
+.ns-security-form { display: grid; gap: 16px; margin-block: 20px; }
+.ns-security-field { display: grid; gap: 8px; font-size: 14px; }
+.ns-security-field input {
+  min-height: 44px;
+  border: 1px solid #8a847a;
+  border-radius: 8px;
+  padding: 10px 12px;
+  width: 100%;
+  background: white;
+  color: #1a1916;
+}
+.ns-security-field input:focus-visible { outline: 2px solid #1c3c34; outline-offset: 2px; }
+.ns-security-field input.is-matching {
+  border-color: #267047;
+  box-shadow: 0 0 0 1px #267047;
+  background: #f0f8f2;
+}
+.ns-security-field input.is-mismatching { border-color: #a33131; }
+.ns-password-match { margin: -8px 0 0; font-size: 14px; color: #5f5a53; }
+.ns-password-match[data-state="match"] { color: #267047; font-weight: 600; }
+.ns-password-match[data-state="mismatch"] { color: #a33131; }
+.ns-security-check { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; }
+.ns-security-check input { margin-top: 4px; flex-shrink: 0; }
+.ns-security-bar { display: flex; justify-content: flex-end; padding: 16px 24px 0; }
+.ns-security-bar:empty { display: none; }
+.ns-lock-button { display: inline-flex; align-items: center; gap: 8px; }
+.ns-security-card h1 { font-size: 32px; margin-block: 12px; }
+.ns-security-card p { line-height: 1.6; }
+.ns-security-card hr { border: 0; border-top: 1px solid #e3dcd2; margin-block: 24px; }
+
 :root {
   --bg: #f3f0ea;
   --ink: #1a1916;

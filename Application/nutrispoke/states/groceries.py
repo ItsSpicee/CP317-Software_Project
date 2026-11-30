@@ -26,6 +26,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import reflex as rx
+from ..backend import storage
 
 from ..backend import grocery_planner as planner
 from ..backend import inventory as stock
@@ -351,18 +352,19 @@ class GroceryState(rx.State):
         return prefix
 
     @rx.event
+    @storage.operation
     async def load_plan(self):
         """Load the saved grocery plan and refresh purchase and inventory flags."""
         self._clear_error()
         self.status = ""
         session_id = self._session_id()
-        suggestion = await rx.run_in_thread(lambda: _read_suggestion(planner.suggestion_path(session_id)))
+        suggestion = await storage.run_in_thread(lambda: _read_suggestion(planner.suggestion_path(session_id)))
         if suggestion is None:
             self._clear_plan()
             self._sync_inventory(session_id)
             return
         self._apply_suggestion(suggestion)
-        self.purchased = await rx.run_in_thread(lambda: planner.is_purchased(suggestion, session_id))
+        self.purchased = await storage.run_in_thread(lambda: planner.is_purchased(suggestion, session_id))
         self._sync_inventory(session_id, suggestion)
 
     @rx.event
@@ -407,6 +409,7 @@ class GroceryState(rx.State):
         self._refresh_display()
 
     @rx.event(background=True)
+    @storage.operation
     async def generate_plan(self):
         """Generate and save a grocery plan while updating busy and error state.
 
@@ -423,7 +426,7 @@ class GroceryState(rx.State):
         yield
 
         try:
-            suggestion = await rx.run_in_thread(
+            suggestion = await storage.run_in_thread(
                 lambda: planner.generate_weekly_plan(session_id)
             )
         except Exception as exc:
@@ -443,6 +446,7 @@ class GroceryState(rx.State):
             self.status = self._ready_status(suggestion, "New weekly grocery plan ready.")
 
     @rx.event(background=True)
+    @storage.operation
     async def revise_plan(self):
         """Revise the saved plan from feedback and update the displayed results.
 
@@ -466,7 +470,7 @@ class GroceryState(rx.State):
         yield
 
         try:
-            suggestion = await rx.run_in_thread(
+            suggestion = await storage.run_in_thread(
                 lambda: planner.revise_weekly_plan(feedback, session_id)
             )
         except Exception as exc:

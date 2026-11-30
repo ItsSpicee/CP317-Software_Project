@@ -40,7 +40,7 @@ from unittest.mock import patch
 APP_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(APP_ROOT))
 
-from nutrispoke.backend import grocery_planner, meal_planner, tracking_data, user_history
+from nutrispoke.backend import grocery_planner, meal_planner, tracking_data, user_history, storage
 from nutrispoke.states.groceries import GroceryState
 from nutrispoke.states.tracking import ProgressState
 from reflex.utils.serializers import serialize
@@ -142,7 +142,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix=".perf-", dir=APP_ROOT) as directory, ExitStack() as stack:
         root = Path(directory)
         nutrients = fixture(root)
-        for module in (tracking_data, user_history, grocery_planner, meal_planner):
+        for module in (tracking_data, user_history, grocery_planner, meal_planner, storage):
             stack.enter_context(patch.object(module, "USER_DATA_FOLDER", root))
         print("Synthetic fixture: 730 meal days, 1,460 profile snapshots, 365 purchases")
         measure("90-day report", lambda: tracking_data.history_report("bench", 90))

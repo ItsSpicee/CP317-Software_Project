@@ -24,6 +24,7 @@ Contributors:
 """
 
 import json
+from . import storage
 import os
 from fnmatch import fnmatchcase
 from functools import lru_cache
@@ -51,10 +52,7 @@ def file_signature(path: Path) -> tuple[int, ...] | None:
     Returns:
         The metadata signature, or None if the file is missing.
     """
-    try:
-        return _signature(path.stat())
-    except FileNotFoundError:
-        return None
+    return storage.signature(path)
 
 
 def directory_manifest(folder: Path, pattern: str) -> tuple:
@@ -68,14 +66,7 @@ def directory_manifest(folder: Path, pattern: str) -> tuple:
         Matching filename/signature pairs, or an empty tuple for a missing
         folder.
     """
-    try:
-        with os.scandir(folder) as entries:
-            return tuple(sorted(
-                (entry.name, _signature(entry.stat())) for entry in entries
-                if fnmatchcase(entry.name, pattern) and entry.is_file()
-            ))
-    except FileNotFoundError:
-        return ()
+    return storage.manifest(folder, pattern)
 
 
 @lru_cache(maxsize=2048)
@@ -96,7 +87,7 @@ def _record_ids(path: str, signature: tuple, collection: str | None, key: str) -
         ValueError: If a history record is malformed and invalid records are
             not being skipped.
     """
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    data = storage.read_json(Path(path))
     if not isinstance(data, dict):
         raise ValueError("Saved history must contain an object.")
     rows = data.get(collection, []) if collection else [data]
@@ -183,3 +174,6 @@ def record_has_id(path: Path, record_id: str, *, key: str) -> bool:
         return record_id in _record_ids(str(path), signature, None, key)
     except (OSError, ValueError, UnicodeError):
         return False
+
+
+storage._cache_clearers.extend([_record_ids.cache_clear, _index.cache_clear])

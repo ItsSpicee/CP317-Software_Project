@@ -22,6 +22,7 @@ Contributors:
 """
 
 import reflex as rx
+from ..backend import storage
 
 from ..backend import meal_planner as planner
 from ..backend.user_history import data_session
@@ -126,7 +127,7 @@ def _read_meal_view(session_id: str) -> dict:
                for row in planner.get_made_meals(session_id)]
     result = None
     outdated = False
-    if planner.suggestion_path(session_id).exists():
+    if storage.exists(planner.suggestion_path(session_id)):
         try:
             result = planner.load_meal_suggestion(session_id)
         except ValueError:
@@ -168,12 +169,13 @@ class MealState(rx.State):
         self.notes = result["notes"]
 
     @rx.event
+    @storage.operation
     async def load_meals(self):
         """Load meal-page data and display inventory or saved-data warnings."""
         self.error = self.warning = self.status = ""
         try:
             session_id = data_session(self.rx_router_session.client_token or "")
-            view = await rx.run_in_thread(lambda: _read_meal_view(session_id))
+            view = await storage.run_in_thread(lambda: _read_meal_view(session_id))
             self._apply_view(view)
             if not planner.inventory.get_inventory(session_id=session_id):
                 self.warning = "Your inventory is empty. Add groceries before generating a meal."
@@ -194,6 +196,7 @@ class MealState(rx.State):
             self.warning = self.error = self.status = ""
 
     @rx.event(background=True)
+    @storage.operation
     async def generate(self):
         """Generate and save one meal while updating status and stock warnings.
 
@@ -210,7 +213,7 @@ class MealState(rx.State):
             self.status = f"Generating one {meal_type.lower()} from your inventory..."
         yield
         try:
-            result = await rx.run_in_thread(lambda: planner.generate_meal_suggestions(meal_type, session_id=session_id))
+            result = await storage.run_in_thread(lambda: planner.generate_meal_suggestions(meal_type, session_id=session_id))
         except Exception as exc:
             async with self:
                 self.busy = False
@@ -231,6 +234,7 @@ class MealState(rx.State):
             self.status = "Your meal is ready. Mark it as made when you prepare it."
 
     @rx.event(background=True)
+    @storage.operation
     async def mark_meal_made(self, meal_id: str):
         """Consume recipe ingredients, save completion, and refresh meal state.
 
@@ -248,7 +252,7 @@ class MealState(rx.State):
             session_id = data_session(self.rx_router_session.client_token or "")
         yield
         try:
-            await rx.run_in_thread(lambda: planner.mark_meal_made(meal_id, session_id=session_id))
+            await storage.run_in_thread(lambda: planner.mark_meal_made(meal_id, session_id=session_id))
             async with self:
                 self._refresh()
                 self.status = "Meal recorded. Ingredients deducted from inventory."
@@ -263,6 +267,7 @@ class MealState(rx.State):
                 self.busy = False
 
     @rx.event(background=True)
+    @storage.operation
     async def unmark_meal_made(self, meal_id: str):
         """Undo completion, restore ingredients, and refresh meal state.
 
@@ -280,7 +285,7 @@ class MealState(rx.State):
             session_id = data_session(self.rx_router_session.client_token or "")
         yield
         try:
-            await rx.run_in_thread(lambda: planner.unmark_meal_made(meal_id, session_id=session_id))
+            await storage.run_in_thread(lambda: planner.unmark_meal_made(meal_id, session_id=session_id))
             async with self:
                 self._refresh()
                 self.status = "Meal unmarked. Ingredients returned to inventory."

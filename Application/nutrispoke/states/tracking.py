@@ -24,6 +24,7 @@ Contributors:
 from typing import Any
 
 import reflex as rx
+from ..backend import storage
 
 from ..backend import tracking_data as data
 from ..backend.user_history import data_session, targets_on
@@ -140,6 +141,7 @@ class ProgressState(rx.State):
         return "kcal" if self.nutrient == "calories" else "kg" if self.nutrient == "weight" else "g"
 
     @rx.event
+    @storage.operation
     async def choose_span(self, span: str):
         """Select a supported 7, 30, or 90 day range and refresh progress.
 
@@ -151,6 +153,7 @@ class ProgressState(rx.State):
             await self._refresh_progress()
 
     @rx.event
+    @storage.operation
     async def choose_nutrient(self, nutrient: str):
         """Select a supported nutrition or weight metric and refresh progress.
 
@@ -162,10 +165,12 @@ class ProgressState(rx.State):
             await self._refresh_progress()
 
     @rx.event
+    @storage.operation
     async def load_progress(self):
         """Refresh progress while discarding previously cached page reports."""
         await self._refresh_progress(force=True)
 
+    @storage.operation
     async def _refresh_progress(self, force: bool = False):
         """Refresh charts and purchase summaries using revision-aware history caches.
 
@@ -175,13 +180,13 @@ class ProgressState(rx.State):
         self.error = ""
         try:
             session_id = data_session(self.rx_router_session.client_token or "")
-            revision = await rx.run_in_thread(lambda: data.history_revision(session_id))
+            revision = await storage.run_in_thread(lambda: data.history_revision(session_id))
             if force or revision != self._revision:
                 self._reports = {}
                 self._revision = revision
             if self.span not in self._reports:
                 span = self.span
-                self._reports[span] = await rx.run_in_thread(lambda: data.history_report(session_id, int(span)))
+                self._reports[span] = await storage.run_in_thread(lambda: data.history_report(session_id, int(span)))
             report = self._reports[self.span]
             self.chart = [{"date": row["date"], "Recorded": row[self.nutrient],
                            "Target": row["targets"][self.nutrient] if row["targets"] and self.nutrient != "weight" else None}

@@ -38,7 +38,7 @@ if str(APP_ROOT) not in sys.path:
 from google.genai import types
 
 from nutrispoke.backend import grocery_planner as gp
-from nutrispoke.backend import inventory
+from nutrispoke.backend import inventory, storage
 from nutrispoke.backend import meal_planner as mp
 
 
@@ -53,6 +53,9 @@ class TestGroceryPlanner(unittest.TestCase):
             gp, "USER_DATA_FOLDER", self.data_folder
         )
         self.folder_patcher.start()
+        storage_patcher = patch.object(storage, "USER_DATA_FOLDER", self.data_folder)
+        storage_patcher.start()
+        self.addCleanup(storage_patcher.stop)
         self.inventory_patcher = patch.object(gp.inventory, "INVENTORY_FILE", self.data_folder / "inventory.json")
         self.inventory_patcher.start()
 
@@ -692,6 +695,7 @@ class TestMealPlanner(unittest.TestCase):
         self.root = Path(temporary.name)
         for target, field, value in (
             (mp, "USER_DATA_FOLDER", self.root),
+            (storage, "USER_DATA_FOLDER", self.root),
             (inventory, "INVENTORY_FILE", self.root / "inventory.json"),
         ):
             patcher = patch.object(target, field, value)

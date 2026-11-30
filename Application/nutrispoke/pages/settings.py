@@ -29,6 +29,7 @@ from ..components.layout import page, workspace_header
 from ..states.groceries import GroceryState
 from ..states.meals import MealState
 from ..states.navigation import NavigationState
+from ..components.security import encryption_settings
 
 
 def _shortcut(icon: str, title: str, description: str, href: str) -> rx.Component:
@@ -63,6 +64,7 @@ def settings() -> rx.Component:
             _shortcut("target", "Daily targets", "See the numbers behind your plan.", "/targets"),
             class_name="ns-settings-shortcuts",
         ),
+        encryption_settings(),
         rx.el.section(
             rx.el.span(rx.icon("hard-drive", size=24, aria_hidden="true"), class_name="ns-settings-storage-icon"),
             rx.el.div(rx.el.h2("Ready for your next visit."),
@@ -75,7 +77,7 @@ def settings() -> rx.Component:
                 rx.el.div(rx.el.p("A fresh start", class_name="ns-kicker"), rx.el.h2("Reset saved data")),
                 class_name="ns-reset-heading",
             ),
-            rx.el.p("Delete your saved profile, preferences, weight and target history, grocery purchases and plans, inventory, and meal history. Then return to the intro page to start again.", class_name="ns-reset-description"),
+            rx.el.p("Delete your saved profile, preferences, weight and target history, grocery purchases and plans, inventory, meal history, and encryption settings. Then return to the intro page with encryption disabled.", class_name="ns-reset-description"),
             rx.cond(busy, rx.el.p("Wait for grocery or meal generation to finish before resetting.", class_name="ns-hint")),
             rx.cond(
                 NavigationState.reset_confirmation,

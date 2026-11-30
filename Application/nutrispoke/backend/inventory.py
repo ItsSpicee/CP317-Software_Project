@@ -26,6 +26,7 @@ Contributors:
 """
 
 import json
+from . import storage
 import math
 from threading import RLock
 from uuid import uuid4
@@ -161,7 +162,7 @@ def _read() -> dict:
             records.
     """
     try:
-        data = json.loads(INVENTORY_FILE.read_text(encoding="utf-8"))
+        data = storage.read_json(INVENTORY_FILE)
     except FileNotFoundError:
         return {"sessions": {}}
     except (json.JSONDecodeError, UnicodeError) as exc:
@@ -197,14 +198,7 @@ def _save(data: dict) -> None:
     Raises:
         OSError: If the inventory file cannot be read or replaced.
     """
-    text = json.dumps(data, indent=4, ensure_ascii=False, allow_nan=False) + "\n"
-    INVENTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
-    temporary = INVENTORY_FILE.with_name(f".inventory.{uuid4().hex}.tmp.json")
-    try:
-        temporary.write_text(text, encoding="utf-8")
-        temporary.replace(INVENTORY_FILE)
-    finally:
-        temporary.unlink(missing_ok=True)
+    storage.write_json(INVENTORY_FILE, data)
 
 
 def _lookup(items: list[dict], name: str) -> dict | None:
@@ -258,6 +252,7 @@ def get_inventory(*, session_id: str) -> list[dict]:
         return _read()["sessions"].get(session_id, [])
 
 
+@storage.operation
 def add(item: str, amount: float, grocery_type: str, *, session_id: str) -> list[dict]:
     """Save an inventory addition, merging names within the same category.
 
@@ -296,6 +291,7 @@ def add(item: str, amount: float, grocery_type: str, *, session_id: str) -> list
         return items
 
 
+@storage.operation
 def add_many(groceries: list[dict], *, session_id: str) -> list[dict]:
     """Validate and add a purchased grocery list in one save.
 
@@ -354,6 +350,7 @@ def add_many(groceries: list[dict], *, session_id: str) -> list[dict]:
         return items
 
 
+@storage.operation
 def remove(item: str, amount: float, *, session_id: str) -> list[dict]:
     """Subtract a positive gram amount and save the remaining inventory.
 
@@ -392,6 +389,7 @@ def remove(item: str, amount: float, *, session_id: str) -> list[dict]:
         return items
 
 
+@storage.operation
 def delete(item: str, *, session_id: str) -> list[dict]:
     """Delete an entire inventory entry and save the remaining items.
 
@@ -416,6 +414,7 @@ def delete(item: str, *, session_id: str) -> list[dict]:
         return items
 
 
+@storage.operation
 def modify(item: str, change: float, *, session_id: str) -> list[dict]:
     """Save a signed weight adjustment, deleting items that reach zero.
 
@@ -451,6 +450,7 @@ def modify(item: str, change: float, *, session_id: str) -> list[dict]:
         return items
 
 
+@storage.operation
 def consume_many(ingredients: list[dict], *, session_id: str) -> list[dict]:
     """Validate and consume recipe ingredients in one inventory save.
 

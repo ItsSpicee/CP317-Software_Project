@@ -24,6 +24,7 @@ import reflex as rx
 
 from .forms import go
 from .nutrition import macro_donut, macro_legend_item
+from .security import protect, lock_button, loading_screen
 
 
 def page(*children, current: str = "", setup: bool = False, class_name: str = "") -> rx.Component:
@@ -46,17 +47,18 @@ def page(*children, current: str = "", setup: bool = False, class_name: str = ""
         class_name="ns-hub-footer",
     )
     if setup:
-        return rx.el.div(
+        return protect(rx.el.div(
             rx.el.header(
                 rx.el.div(
                     rx.el.span("NutriSpoke", class_name="ns-mark"),
                     rx.el.span("Bespoke Nutrition", class_name="ns-brand-tagline"),
                     class_name="ns-brand-lockup",
                 ),
+                lock_button(),
                 class_name="ns-nav",
             ),
             rx.el.main(*children, class_name="ns-main"), footer, class_name="ns-page",
-        )
+        ))
 
     links = [
         ("Overview", "/overview", "overview", "layout-dashboard"),
@@ -103,14 +105,15 @@ def page(*children, current: str = "", setup: bool = False, class_name: str = ""
         rx.el.p("A little direction for every day.", class_name="ns-sidebar-note"),
         class_name="ns-sidebar",
     )
-    return rx.cond(
+    return protect(rx.cond(
         NavigationState.complete,
         rx.el.div(sidebar, rx.el.div(
+            rx.el.header(lock_button(), class_name="ns-security-bar"),
             rx.el.main(*children, class_name=f"ns-hub-main {class_name}".strip()), footer,
             class_name="ns-hub-content",
         ), class_name="ns-hub"),
-        rx.el.p("Opening setup?", role="status", class_name="ns-main"),
-    )
+        loading_screen(),
+    ))
 
 
 def workspace_header(eyebrow, title, description, icon: str, *buttons) -> rx.Component:

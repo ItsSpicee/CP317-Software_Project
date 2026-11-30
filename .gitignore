@@ -60,3 +60,5 @@ Desktop.ini
 Application/User Data/local_user.json
 Application/User Data/profile_history.json
 Application/User Data/sessions/
+Application/User Data/.nutrispoke-*
+Application/User Data/..nutrispoke-*

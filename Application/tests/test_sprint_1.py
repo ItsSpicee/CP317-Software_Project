@@ -35,7 +35,7 @@ if str(APP_ROOT) not in sys.path:
 from nutrispoke.states import profile as onboarding, preferences as personalize
 from nutrispoke.backend import target_summary as tc
 from nutrispoke.backend import get_targets as nutrition
-from nutrispoke.backend import grocery_planner, user_history
+from nutrispoke.backend import grocery_planner, user_history, storage
 
 
 MALE_PROFILE = {
@@ -133,7 +133,7 @@ class TempDataCase(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.folder = Path(self.tmp.name)
         self._original = []
-        for module in (onboarding, personalize, nutrition, grocery_planner, user_history):
+        for module in (onboarding, personalize, nutrition, grocery_planner, user_history, storage):
             self._original.append((module, module.USER_DATA_FOLDER))
             module.USER_DATA_FOLDER = self.folder
 

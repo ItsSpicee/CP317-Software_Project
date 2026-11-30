@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from nutrispoke.backend import (
     get_targets as nutrition, grocery_planner, history_index, inventory,
-    meal_planner, tracking_data as data, user_history as history,
+    meal_planner, tracking_data as data, user_history as history, storage,
 )
 from nutrispoke.states import tracking
 from nutrispoke.states.groceries import GroceryState
@@ -23,7 +23,7 @@ class PerformanceTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        for module in (data, history, grocery_planner, meal_planner, nutrition):
+        for module in (data, history, grocery_planner, meal_planner, nutrition, storage):
             context = patch.object(module, "USER_DATA_FOLDER", self.root)
             context.start()
             self.addCleanup(context.stop)

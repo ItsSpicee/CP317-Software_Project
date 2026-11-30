@@ -22,6 +22,7 @@ Contributors:
 """
 
 import reflex as rx
+from ..backend import storage
 
 from ..backend.user_history import ensure_baseline, local_user, finish_setup
 from ..paths import USER_DATA_FOLDER
@@ -34,15 +35,7 @@ def clear_saved_data() -> None:
         ValueError: If a resolved JSON path leaves the User Data directory.
         OSError: If a saved JSON file cannot be removed.
     """
-    root = USER_DATA_FOLDER.resolve()
-    if not root.is_dir():
-        return
-    paths = list(root.rglob("*.json"))
-    for path in paths:
-        if not path.resolve().is_relative_to(root):
-            raise ValueError("Saved data must remain inside User Data.")
-    for path in paths:
-        path.unlink(missing_ok=True)
+    storage.service(USER_DATA_FOLDER).change("reset")
 
 
 class NavigationState(rx.State):
@@ -58,9 +51,9 @@ class NavigationState(rx.State):
         ensure_baseline()
         self.initialized = True
         self.complete = bool(user.get("setup_complete"))
-        if self.complete or (USER_DATA_FOLDER / "user_personalization_data.json").exists():
+        if self.complete or storage.exists(USER_DATA_FOLDER / "user_personalization_data.json"):
             self.setup_step = 3
-        elif (USER_DATA_FOLDER / "user_data.json").exists():
+        elif storage.exists(USER_DATA_FOLDER / "user_data.json"):
             self.setup_step = 2
         else:
             self.setup_step = 1
@@ -185,31 +178,10 @@ class NavigationState(rx.State):
         Returns:
             A home-page redirect on success, or None if reset is blocked or fails.
         """
-        from .groceries import GroceryState
-        from .intake import MacroIntakeState
-        from .inventory import InventoryState
-        from .meals import MealState
-        from .profile import ProfileState
-        from .preferences import PreferencesState
-        from .targets import TargetState
-        from .tracking import DailyTrackingState, ProgressState
+        from .security import SecurityState
 
-        if not self.complete or not self.reset_confirmation:
+        if not self.reset_confirmation:
             return
-        groceries = await self.get_state(GroceryState)
-        meals = await self.get_state(MealState)
-        if groceries.busy or meals.busy:
-            self.reset_error = "Wait for generation to finish before resetting."
-            return
-        try:
-            clear_saved_data()
-        except OSError:
-            self.reset_error = "Could not clear saved data. Try resetting again."
-            return
-        for state_type in (ProfileState, PreferencesState, TargetState, GroceryState, MealState, MacroIntakeState, InventoryState, DailyTrackingState, ProgressState):
-            state = await self.get_state(state_type)
-            state.reset()
-        meals._meals = []
-        self.reset()
-        self.initialized = True
-        return rx.redirect("/")
+        security = await self.get_state(SecurityState)
+        security.reset_confirmation = True
+        return SecurityState.erase

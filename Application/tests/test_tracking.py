@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from nutrispoke.backend import tracking_data as reports
 from nutrispoke.backend import user_history as history
+from nutrispoke.backend import storage
 
 
 class TrackingTests(unittest.TestCase):
@@ -17,7 +18,7 @@ class TrackingTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for module in (reports, history):
+        for module in (reports, history, storage):
             context = patch.object(module, "USER_DATA_FOLDER", self.root)
             context.start()
             self.addCleanup(context.stop)

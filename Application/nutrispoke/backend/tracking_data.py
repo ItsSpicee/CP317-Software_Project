@@ -22,6 +22,7 @@ Contributors:
 """
 
 import json
+from . import storage
 import math
 import re
 from copy import deepcopy
@@ -116,7 +117,7 @@ def _read(path: Path) -> dict:
             is invalid.
     """
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        value = storage.read_json(path)
     except (json.JSONDecodeError, UnicodeError) as exc:
         raise ValueError("Saved tracking history is unreadable.") from exc
     if not isinstance(value, dict):
@@ -159,7 +160,7 @@ def daily_report(session_id: str, day: str) -> dict:
     """
     parse_day(day)
     path = _folder(session_id) / "meals_made" / f"meals_{day}.json"
-    meals = _read(path).get("meals") if path.exists() else []
+    meals = _read(path).get("meals") if storage.exists(path) else []
     if not isinstance(meals, list):
         raise ValueError("Saved meal history must contain a meals list.")
     rows = []
@@ -234,7 +235,7 @@ def _cached_history_report(session_id: str, days: int, revision: tuple) -> dict:
         if day in by_day and snapshot["source"] == "profile" and type(weight) in (int, float) and 30 <= weight <= 300:
             by_day[day]["weight"] = weight
     purchases = []
-    for path in sorted((folder / "purchases").glob("grocery_purchase_*.json")):
+    for path in storage.glob(folder / "purchases", "grocery_purchase_*.json"):
         # App-written names carry the date. Legacy names still use the JSON date.
         match = _DATED_PURCHASE.fullmatch(path.name)
         if match and not start.isoformat() <= match[1] <= end.isoformat():
@@ -260,3 +261,6 @@ def _cached_history_report(session_id: str, days: int, revision: tuple) -> dict:
             "logged_days": len(logged_days), "meal_count": sum(row["meals"] for row in series),
             "averages": {key: sum(row[key] for row in logged_days) / len(logged_days)
                          if logged_days else 0.0 for key in NUTRIENTS}}
+
+
+storage._cache_clearers.append(_cached_history_report.cache_clear)
