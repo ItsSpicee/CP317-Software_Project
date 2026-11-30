@@ -1,5 +1,36 @@
 # NutriSpoke
 
+## Quick start for evaluators (Windows)
+
+Prerequisites: Python 3.10 or newer (enable **Add Python to PATH** or install the
+Python launcher), Node.js LTS available on PATH, and an internet connection for
+package downloads and AI requests. Extract the entire submission ZIP before running.
+
+1. Double-click **Start NutriSpoke.bat** in the repository's top-level folder.
+2. Wait for setup and the frontend build to finish. The first launch can take
+   several minutes. The launcher creates `Application/.venv` and installs the
+   pinned Python requirements automatically; later launches reuse that environment.
+3. Open the localhost URL printed in the window. Keep the window open while using
+   NutriSpoke. Press **Ctrl+C** to stop the server when finished.
+
+No manual venv activation or separate package-install commands are needed.
+The launcher uses a process-local PowerShell execution-policy override; it does
+not change the machine's execution-policy settings. Administrator access is not required.
+
+AI grocery and meal generation also require configuration: before the first
+launch, open `Application/.env.example` in a text editor and paste the supplied
+API key after `GEMINI_API_KEY=`. The Gemini model is already selected. The launcher
+automatically copies this template to `Application/.env/variables.env` when that
+file is missing. Existing `variables.env` settings are preserved; after the first
+launch, make any key changes directly in that file. The interface and manual
+features can be explored without these settings, but AI generation cannot work.
+Do not include a real API key in the source submission.
+
+If startup fails, read the error retained in the launcher window. Server startup
+output is saved to `Application/reflex.log`. After installing Python or Node,
+close the launcher and open it again. Local data persists between runs in
+`Application/User Data`; this is a single-user prototype.
+
 ## Code structure
 
 Run app and test commands from this directory (the one containing `rxconfig.py`).

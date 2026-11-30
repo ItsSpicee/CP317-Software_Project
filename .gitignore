@@ -1,4 +1,5 @@
 .venv/
+Application/reflex.log
 venv/
 ENV/
 environment/
