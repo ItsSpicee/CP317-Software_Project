@@ -1,5 +1,7 @@
 #!/bin/bash
-# Mac equivalent of Start NutriSpoke.bat. The .bat file only runs on Windows.
+# Mac equivalent of Start NutriSpoke.bat. Run with: bash "Start NutriSpoke.sh"
+# Do not double-click this file. A downloaded double-click script makes macOS
+# warn that the file is from an unidentified developer.
 set -euo pipefail
 cd "$(dirname "$0")/Application"
 

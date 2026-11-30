@@ -55,6 +55,21 @@ output is saved to `Application/reflex.log`. After installing Python,
 close the launcher and open it again. Local data persists between runs in
 `Application/User Data`; this is a single-user prototype.
 
+## Quick start on a Mac
+
+Prerequisites: Python 3.10 or newer and an internet connection. Do not
+double-click the Mac launcher. macOS treats a downloaded double-click script as
+an unsigned app and can warn that it may be malware.
+
+1. Open Terminal and move into the extracted project folder.
+2. Run `bash "Start NutriSpoke.sh"`.
+3. When the window prints the working link, open **http://127.0.0.1:3000**.
+   Keep Terminal open. Press **Ctrl+C** to stop.
+
+The script creates `Application/.venv`, installs the pinned requirements, and
+downloads a portable Node.js copy only when Node.js is not already installed.
+The Windows file **Start NutriSpoke.bat** is unchanged.
+
 ## Software description
 
 ### Purpose
