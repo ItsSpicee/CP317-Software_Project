@@ -1,4 +1,25 @@
-"""Persistent identity and dated profile/target snapshots for the local user."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      user_history.py
+Purpose:     Persistent identity and dated profile/target snapshots for the
+             local user.
+
+Description:
+    Provides backend support for the responsibilities described above.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import json
 from bisect import bisect_right
@@ -15,6 +36,20 @@ NUTRIENTS = ("calories", "protein", "carbs", "fat", "fiber")
 
 
 def _read(path: Path, default):
+    """Read user-history JSON, using a default only when the file is missing.
+
+    Args:
+        path: Filesystem path of the JSON file or history record.
+        default: Fallback value when the requested data is unavailable or
+            invalid.
+
+    Returns:
+        The decoded JSON value, or the supplied default if the file is absent.
+
+    Raises:
+        ValueError: If saved identity or history data is invalid, or the
+            supplied form source is unsupported.
+    """
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -24,6 +59,15 @@ def _read(path: Path, default):
 
 
 def _save(path: Path, value) -> None:
+    """Atomically save user-history JSON and remove the temporary file.
+
+    Args:
+        path: Filesystem path of the JSON file or history record.
+        value: Value to validate, format, or assign.
+
+    Raises:
+        OSError: If user data or history cannot be written.
+    """
     text = json.dumps(value, indent=2, allow_nan=False, ensure_ascii=False) + "\n"
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f".{path.stem}.{uuid4().hex}.tmp.json")
@@ -35,7 +79,19 @@ def _save(path: Path, value) -> None:
 
 
 def local_user(browser_token: str = "") -> dict:
-    """Keep the first browser's data identity across app and browser sessions."""
+    """Load or create the persistent local user's data identity.
+
+    Args:
+        browser_token: Browser identity to use when creating the local user;
+            blank creates an ID.
+
+    Returns:
+        The saved data ID and setup-completion flag.
+
+    Raises:
+        ValueError: If saved identity or history data is invalid, or the
+            supplied form source is unsupported.
+    """
     with _LOCK:
         path = USER_DATA_FOLDER / "local_user.json"
         user = _read(path, None)
@@ -52,16 +108,43 @@ def local_user(browser_token: str = "") -> dict:
 
 
 def data_session(browser_token: str = "") -> str:
+    """Resolve the persistent data identity used across browser sessions.
+
+    Args:
+        browser_token: Browser identity to use when creating the local user;
+            blank creates an ID.
+
+    Returns:
+        The local user's data_id, creating the identity file when necessary.
+    """
     return local_user(browser_token)["data_id"]
 
 
 def finish_setup(browser_token: str = "") -> None:
+    """Persist the local user's setup-completion flag.
+
+    Args:
+        browser_token: Browser identity to use when creating the local user;
+            blank creates an ID.
+
+    Raises:
+        OSError: If user data or history cannot be written.
+    """
     with _LOCK:
         user = local_user(browser_token)
         _save(USER_DATA_FOLDER / "local_user.json", {**user, "setup_complete": True})
 
 
 def snapshots() -> list[dict]:
+    """Load, validate, and chronologically sort profile snapshots.
+
+    Returns:
+        Validated snapshots in ascending saved_at order.
+
+    Raises:
+        ValueError: If saved identity or history data is invalid, or the
+            supplied form source is unsupported.
+    """
     rows = _read(USER_DATA_FOLDER / "profile_history.json", [])
     if not isinstance(rows, list):
         raise ValueError("Saved profile history must contain a list.")
@@ -82,7 +165,17 @@ def snapshots() -> list[dict]:
 
 
 def save_user_data(source: str, payload: dict) -> None:
-    """Save the current form and its snapshot, rolling back on a history failure."""
+    """Save a form and its dated target snapshot with rollback on failure.
+
+    Args:
+        source: Submitted form type: profile or preferences.
+        payload: Data sent to the planner or saved as a user submission.
+
+    Raises:
+        ValueError: If saved identity or history data is invalid, or the
+            supplied form source is unsupported.
+        OSError: If user data or history cannot be written.
+    """
     if source not in ("profile", "preferences"):
         raise ValueError("Unknown user data source.")
     with _LOCK:
@@ -115,14 +208,24 @@ def save_user_data(source: str, payload: dict) -> None:
 
 
 def targets_on(day: str, rows: list[dict] | None = None) -> dict | None:
-    """Last snapshot on/before the day applies until the next recorded change."""
+    """Find the last nutrition target snapshot on or before a date.
+
+    Args:
+        day: Calendar date in YYYY-MM-DD format.
+        rows: Chronologically sorted profile snapshots; None loads saved
+            history.
+
+    Returns:
+        The applicable target mapping, or None if the date precedes all
+        snapshots.
+    """
     rows = snapshots() if rows is None else rows
     index = bisect_right(rows, day, key=lambda row: row["saved_at"][:10]) - 1
     return rows[index]["targets"] if index >= 0 else None
 
 
 def ensure_baseline() -> None:
-    """Start history today for an existing installation without inventing old dates."""
+    """Create today's baseline history for an existing installation."""
     with _LOCK:
         if (USER_DATA_FOLDER / "profile_history.json").exists():
             return

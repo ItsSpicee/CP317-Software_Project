@@ -1,4 +1,25 @@
-"""Weekly grocery planner page and its local UI sections."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      groceries.py
+Purpose:     Weekly grocery planner page and its local UI sections.
+
+Description:
+    Defines the page layout and assembles shared components with application
+    state.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 from __future__ import annotations
 
@@ -12,6 +33,15 @@ from ..states.messages import MODEL_UNAVAILABLE_TITLE, MODEL_UNAVAILABLE_BODY
 
 
 def type_filter(label: str, grocery_type: str) -> rx.Component:
+    """Build a grocery-category filter button.
+
+    Args:
+        label: Visible label for the component or operation.
+        grocery_type: Category identifier: meat, dairy, produce, or dry_goods.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     selected = GroceryState.selected_types.contains(grocery_type)
     return rx.el.button(
         label,
@@ -23,6 +53,15 @@ def type_filter(label: str, grocery_type: str) -> rx.Component:
 
 
 def _row(item: GroceryItem, icon: str) -> rx.Component:
+    """Build a grocery row with quantity, preparation, and nutrient labels.
+
+    Args:
+        item: Grocery or inventory entry to process.
+        icon: Lucide icon name displayed by the component.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.li(
         rx.el.div(
             rx.el.div(
@@ -47,10 +86,27 @@ def _row(item: GroceryItem, icon: str) -> rx.Component:
 
 
 def grocery_row(item: GroceryItem) -> rx.Component:
+    """Build a grocery row with a shopping-basket icon.
+
+    Args:
+        item: Grocery or inventory entry to process.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return _row(item, "shopping-basket")
 
 
 def section_head(icon: str, title: str) -> rx.Component:
+    """Build a grocery section heading with an icon.
+
+    Args:
+        icon: Lucide icon name displayed by the component.
+        title: Heading displayed by the component.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.div(
         rx.icon(icon, size=15, class_name="ns-section-icon"),
         rx.el.h2(title, class_name="ns-section-title"),
@@ -59,6 +115,16 @@ def section_head(icon: str, title: str) -> rx.Component:
 
 
 def calorie_stat(icon: str, value, label: str) -> rx.Component:
+    """Build a calorie total with its icon and explanatory label.
+
+    Args:
+        icon: Lucide icon name displayed by the component.
+        value: Value to validate, format, or assign.
+        label: Visible label for the component or operation.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.div(
         rx.el.div(
             rx.icon(icon, size=18, class_name="ns-calorie-icon"),
@@ -72,6 +138,18 @@ def calorie_stat(icon: str, value, label: str) -> rx.Component:
 
 
 def total_cell(label: str, value, day_value, icon: str, swatch: str) -> rx.Component:
+    """Build weekly and daily nutrient totals with a color swatch.
+
+    Args:
+        label: Visible label for the component or operation.
+        value: Value to validate, format, or assign.
+        day_value: Formatted daily amount corresponding to the weekly total.
+        icon: Lucide icon name displayed by the component.
+        swatch: CSS class identifying the nutrient color.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.div(
         rx.el.div(
             rx.el.span(class_name=f"ns-swatch {swatch}"),
@@ -86,6 +164,7 @@ def total_cell(label: str, value, day_value, icon: str, swatch: str) -> rx.Compo
 
 
 def loader() -> rx.Component:
+    """Build the grocery-planning loading indicator."""
     return rx.cond(
         GroceryState.busy,
         rx.el.div(
@@ -99,6 +178,7 @@ def loader() -> rx.Component:
 
 
 def error_banner() -> rx.Component:
+    """Build a grocery error banner from the current error state."""
     return rx.cond(
         GroceryState.error != "",
         rx.cond(
@@ -122,6 +202,7 @@ def error_banner() -> rx.Component:
 
 
 def stale_notice() -> rx.Component:
+    """Build a notice that inventory has changed since plan generation."""
     return rx.cond(
         GroceryState.inventory_stale,
         rx.el.div(
@@ -145,6 +226,7 @@ def stale_notice() -> rx.Component:
 
 
 def plan_view() -> rx.Component:
+    """Build the saved grocery plan, totals, filters, and purchase actions."""
     return rx.el.div(
         stale_notice(),
         rx.el.div(
@@ -295,6 +377,7 @@ def plan_view() -> rx.Component:
 
 
 def empty_view() -> rx.Component:
+    """Build the grocery planner's initial state and generation action."""
     return rx.el.section(
         rx.el.div(
             rx.el.span(rx.icon("shopping-basket", size=34, aria_hidden="true"), class_name="ns-grocery-empty-symbol"),
@@ -319,6 +402,7 @@ def empty_view() -> rx.Component:
 
 
 def grocery() -> rx.Component:
+    """Build the grocery planner page."""
     return page(
         workspace_header(
             "A week worth planning", "Groceries",

@@ -1,10 +1,28 @@
-"""Session inventory shared by the Inventory, Groceries, and Meals pages.
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
 
-One JSON file contains all session inventories. A process lock serializes
-read/modify/write operations in this single-process prototype.
+Module:      inventory.py
+Purpose:     Session inventory shared by the Inventory, Groceries, and Meals
+             pages.
 
-Every saved item keeps at least 1 g, so each operation checks its result
-before saving. A failed check leaves the file untouched.
+Description:
+    One JSON file contains all session inventories. A process lock serializes
+    read/modify/write operations in this single-process prototype.
+
+    Every saved item keeps at least 1 g, so each operation checks its result
+    before saving. A failed check leaves the file untouched.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
 """
 
 import json
@@ -21,12 +39,37 @@ _LOCK = RLock()
 
 
 def _session(value: str) -> str:
+    """Validate and trim an inventory session identifier.
+
+    Args:
+        value: Nonempty inventory session identifier.
+
+    Returns:
+        The nonempty session identifier without surrounding whitespace.
+
+    Raises:
+        ValueError: If the session identifier is absent, blank, or not a
+            string.
+    """
     if not isinstance(value, str) or not value.strip():
         raise ValueError("A browser session is required to use inventory.")
     return value.strip()
 
 
 def _name(value: str, *, check_length: bool = True) -> str:
+    """Normalize whitespace and validate an inventory item name.
+
+    Args:
+        value: Item name whose whitespace should be normalized.
+        check_length: Whether to enforce the maximum item-name length.
+
+    Returns:
+        The normalized item name with its original capitalization.
+
+    Raises:
+        ValueError: If the name is blank, not a string, or exceeds the enforced
+            length limit.
+    """
     if not isinstance(value, str) or not value.strip():
         raise ValueError("Enter an item name.")
     name = " ".join(value.split())
@@ -36,6 +79,18 @@ def _name(value: str, *, check_length: bool = True) -> str:
 
 
 def _number(value) -> float:
+    """Convert a nonboolean value to a finite weight.
+
+    Args:
+        value: Weight in grams or text to validate according to this helper.
+
+    Returns:
+        The weight as a finite floating-point number in grams.
+
+    Raises:
+        ValueError: If the weight is boolean, nonnumeric, nonfinite, or exceeds
+            the enforced limit.
+    """
     if isinstance(value, bool):
         raise ValueError("Enter a finite weight in grams.")
     try:
@@ -48,7 +103,18 @@ def _number(value) -> float:
 
 
 def _quantity(value: float) -> float:
-    """Round away float drift and enforce the per-item ceiling."""
+    """Round gram quantities and enforce the per-item ceiling.
+
+    Args:
+        value: Weight in grams or text to validate according to this helper.
+
+    Returns:
+        The quantity in grams rounded to three decimal places.
+
+    Raises:
+        ValueError: If the weight is boolean, nonnumeric, nonfinite, or exceeds
+            the enforced limit.
+    """
     quantity = round(_number(value), 3)
     if quantity > MAX_QUANTITY_G:
         raise ValueError(f"An item can hold at most {MAX_QUANTITY_G:,} g.")
@@ -56,16 +122,44 @@ def _quantity(value: float) -> float:
 
 
 def _category(value: str) -> str:
+    """Validate an inventory grocery category.
+
+    Args:
+        value: Grocery category identifier to validate.
+
+    Returns:
+        The supported category identifier.
+
+    Raises:
+        ValueError: If the category is unsupported.
+    """
     if value not in GROCERY_TYPES:
         raise ValueError("Choose meat, dairy, produce, or dry_goods.")
     return value
 
 
 def _grams(value: float) -> str:
+    """Format a weight with a gram suffix and trimmed decimal zeros.
+
+    Args:
+        value: Weight in grams or text to validate according to this helper.
+
+    Returns:
+        The weight formatted to at most two decimal places with a g suffix.
+    """
     return f"{value:,.2f}".rstrip("0").rstrip(".") + " g"
 
 
 def _read() -> dict:
+    """Read and validate all saved session inventories.
+
+    Returns:
+        The inventory object, or an empty sessions mapping when no file exists.
+
+    Raises:
+        ValueError: If saved inventory cannot be decoded or contains invalid
+            records.
+    """
     try:
         data = json.loads(INVENTORY_FILE.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -95,6 +189,14 @@ def _read() -> dict:
 
 
 def _save(data: dict) -> None:
+    """Atomically replace the inventory file with validated JSON data.
+
+    Args:
+        data: Inventory object containing all session inventories.
+
+    Raises:
+        OSError: If the inventory file cannot be read or replaced.
+    """
     text = json.dumps(data, indent=4, ensure_ascii=False, allow_nan=False) + "\n"
     INVENTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
     temporary = INVENTORY_FILE.with_name(f".inventory.{uuid4().hex}.tmp.json")
@@ -106,11 +208,32 @@ def _save(data: dict) -> None:
 
 
 def _lookup(items: list[dict], name: str) -> dict | None:
+    """Find an inventory item by its case-insensitive name.
+
+    Args:
+        items: Inventory or grocery entries to process.
+        name: Name displayed or matched by this operation.
+
+    Returns:
+        The matching entry, or None when it is absent.
+    """
     key = name.casefold()
     return next((item for item in items if item["name"].casefold() == key), None)
 
 
 def _find(items: list[dict], name: str) -> dict:
+    """Require an inventory entry with the requested name.
+
+    Args:
+        items: Inventory or grocery entries to process.
+        name: Name displayed or matched by this operation.
+
+    Returns:
+        The matching inventory entry.
+
+    Raises:
+        ValueError: If the named item is absent from the inventory.
+    """
     item = _lookup(items, name)
     if item is None:
         raise ValueError(f"{name} is not in your inventory.")
@@ -118,14 +241,42 @@ def _find(items: list[dict], name: str) -> dict:
 
 
 def get_inventory(*, session_id: str) -> list[dict]:
-    """Load only the requested session's items; missing inventories are empty."""
+    """Load a session's inventory, treating missing inventories as empty.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The requested session's inventory entries.
+
+    Raises:
+        ValueError: If the session identifier or saved inventory is invalid.
+        OSError: If the saved inventory cannot be read.
+    """
     session_id = _session(session_id)
     with _LOCK:
         return _read()["sessions"].get(session_id, [])
 
 
 def add(item: str, amount: float, grocery_type: str, *, session_id: str) -> list[dict]:
-    """Add at least 1 g, merging names case-insensitively within a category."""
+    """Save an inventory addition, merging names within the same category.
+
+    Args:
+        item: Inventory item name, matched without regard to case.
+        amount: Weight to add in grams; must be at least 1 g. The resulting
+            item quantity must not exceed 100,000 g.
+        grocery_type: Category identifier: meat, dairy, produce, or dry_goods.
+            An existing item must use its saved category.
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The updated session inventory.
+
+    Raises:
+        ValueError: If session or item data is invalid, saved inventory is
+            malformed, or a weight rule would be violated.
+        OSError: If the inventory file cannot be read or replaced.
+    """
     session_id, name, amount = _session(session_id), _name(item), _number(amount)
     if amount < 1:
         raise ValueError("Add at least 1 gram.")
@@ -146,12 +297,25 @@ def add(item: str, amount: float, grocery_type: str, *, session_id: str) -> list
 
 
 def add_many(groceries: list[dict], *, session_id: str) -> list[dict]:
-    """Add a purchased grocery list in one save.
+    """Validate and add a purchased grocery list in one save.
 
     Each entry needs name, quantity_g, and grocery_type. Names already in the
-    inventory are topped up and keep their existing category. Amounts under
-    1 g are rounded up to 1 g, since an item must hold at least 1 g.
-    Nothing is saved unless every entry is valid.
+    inventory are topped up and keep their existing category. Amounts under 1 g
+    are rounded up to 1 g, since an item must hold at least 1 g. Nothing is
+    saved unless every entry is valid.
+
+    Args:
+        groceries: Purchased entries with name, quantity_g, and grocery_type
+            fields.
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The updated session inventory after all additions succeed.
+
+    Raises:
+        ValueError: If session or item data is invalid, saved inventory is
+            malformed, or a weight rule would be violated.
+        OSError: If the inventory file cannot be read or replaced.
     """
     session_id = _session(session_id)
     if not isinstance(groceries, list) or not groceries:
@@ -191,9 +355,22 @@ def add_many(groceries: list[dict], *, session_id: str) -> list[dict]:
 
 
 def remove(item: str, amount: float, *, session_id: str) -> list[dict]:
-    """Subtract a positive weight; an exact full removal deletes the item.
+    """Subtract a positive gram amount and save the remaining inventory.
 
     Reject over-removal and partial removals that would leave less than 1 g.
+
+    Args:
+        item: Inventory item name, matched without regard to case.
+        amount: Weight to add or remove, in grams.
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The updated inventory, with fully consumed items removed.
+
+    Raises:
+        ValueError: If session or item data is invalid, saved inventory is
+            malformed, or a weight rule would be violated.
+        OSError: If the inventory file cannot be read or replaced.
     """
     session_id, name, amount = _session(session_id), _name(item), _number(amount)
     if amount <= 0:
@@ -216,7 +393,20 @@ def remove(item: str, amount: float, *, session_id: str) -> list[dict]:
 
 
 def delete(item: str, *, session_id: str) -> list[dict]:
-    """Delete a complete entry using its latest saved weight."""
+    """Delete an entire inventory entry and save the remaining items.
+
+    Args:
+        item: Inventory item name, matched without regard to case.
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The updated session inventory.
+
+    Raises:
+        ValueError: If session or item data is invalid, saved inventory is
+            malformed, or a weight rule would be violated.
+        OSError: If the inventory file cannot be read or replaced.
+    """
     session_id, name = _session(session_id), _name(item)
     with _LOCK:
         data = _read()
@@ -227,7 +417,22 @@ def delete(item: str, *, session_id: str) -> list[dict]:
 
 
 def modify(item: str, change: float, *, session_id: str) -> list[dict]:
-    """Apply a signed adjustment; reaching or passing zero deletes the item."""
+    """Save a signed weight adjustment, deleting items that reach zero.
+
+    Args:
+        item: Inventory item name, matched without regard to case.
+        change: Signed weight adjustment in grams; negative values subtract
+            stock.
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The updated session inventory.
+
+    Raises:
+        ValueError: If session or item data is invalid, saved inventory is
+            malformed, or a weight rule would be violated.
+        OSError: If the inventory file cannot be read or replaced.
+    """
     session_id, name, change = _session(session_id), _name(item), _number(change)
     if change == 0:
         raise ValueError("Enter a change other than 0.")
@@ -247,9 +452,22 @@ def modify(item: str, change: float, *, session_id: str) -> list[dict]:
 
 
 def consume_many(ingredients: list[dict], *, session_id: str) -> list[dict]:
-    """Atomically consume multiple ingredients from inventory.
+    """Validate and consume recipe ingredients in one inventory save.
 
     Each ingredient is either used up completely or leaves at least 1 g.
+
+    Args:
+        ingredients: Recipe ingredients with name and positive quantity_g
+            fields.
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The updated session inventory after all deductions succeed.
+
+    Raises:
+        ValueError: If session or item data is invalid, saved inventory is
+            malformed, or a weight rule would be violated.
+        OSError: If the inventory file cannot be read or replaced.
     """
     session_id = _session(session_id)
     if not isinstance(ingredients, list) or not ingredients:

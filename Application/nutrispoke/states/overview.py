@@ -1,4 +1,25 @@
-"""Overview summaries for the local user's saved data."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      overview.py
+Purpose:     Overview summaries for the local user's saved data.
+
+Description:
+    Provides application state and event handling for the responsibilities
+    described above.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import json
 import math
@@ -22,6 +43,15 @@ INVENTORY_LABELS = (
 
 
 def _meal_summary(meal: dict) -> dict[str, str]:
+    """Identify the dominant energy-providing macro for an overview meal.
+
+    Args:
+        meal: Meal record containing recipe and nutrition values.
+
+    Returns:
+        The meal name and dominant macro key, or unknown when no energy is
+        available.
+    """
     energy = {}
     for macro, factor in (("protein", 4), ("carbs", 4), ("fat", 9)):
         try:
@@ -50,6 +80,7 @@ class OverviewState(rx.State):
 
     @rx.event
     async def load_overview(self):
+        """Load saved profile, targets, inventory counts, and today's meal summaries."""
         profile = nutrition._load_json(nutrition.USER_DATA_FOLDER / "user_data.json")
         name = " ".join(str(profile.get("name") or "").split())
         self.welcome = f"Welcome, {name}" if name else "Welcome"

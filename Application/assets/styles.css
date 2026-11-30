@@ -1,3 +1,26 @@
+/*
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      styles.css
+Purpose:     Define the NutriSpoke website appearance.
+
+Description:
+    Provides theme variables, component styles, responsive layouts, and
+    animation rules for the website.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+*/
+
 :root {
   --bg: #f3f0ea;
   --ink: #1a1916;

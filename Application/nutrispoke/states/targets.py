@@ -1,4 +1,25 @@
-"""Current target values exposed to Reflex pages."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      targets.py
+Purpose:     Current target values exposed to Reflex pages.
+
+Description:
+    Provides application state and event handling for the responsibilities
+    described above.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import reflex as rx
 import math
@@ -7,7 +28,15 @@ from ..backend.target_summary import _get_target_values
 
 
 def _macro_arcs(widths: dict[str, str]) -> list[dict[str, str]]:
-    """SVG paths follow the displayed calorie shares, including a zero target."""
+    """Calculate SVG segments from the displayed calorie-share percentages.
+
+    Args:
+        widths: Displayed protein, carbohydrate, and fat shares as percentage
+            strings.
+
+    Returns:
+        Macro segment dictionaries with keys, paths, labels, and shares.
+    """
     arcs = []
     start = 0.0
     radius = 36
@@ -17,6 +46,15 @@ def _macro_arcs(widths: dict[str, str]) -> list[dict[str, str]]:
         gap = min(1.4, span / 5)
 
         def point(angle):
+            """Convert an angle to an SVG point on the macro wheel.
+
+            Args:
+                angle: Angle in degrees around the macro wheel.
+
+            Returns:
+                A space-separated coordinate string on the radius-36 wheel centered at
+                (50, 50).
+            """
             radians = math.radians(angle)
             return f"{50 + radius * math.cos(radians):.4f} {50 + radius * math.sin(radians):.4f}"
 
@@ -52,6 +90,7 @@ class TargetState(rx.State):
 
     @rx.event
     def load_targets(self):
+        """Load shared nutrition-target display values into the target state."""
         values = _get_target_values()
         self.calories = f"{float(values['calories']):,.0f}"
         self.calorie_copy = str(values["calorie_copy"])

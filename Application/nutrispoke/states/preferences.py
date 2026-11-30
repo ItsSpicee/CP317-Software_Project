@@ -1,4 +1,25 @@
-"""Preferences form state and target-affecting choices."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      preferences.py
+Purpose:     Preferences form state and target-affecting choices.
+
+Description:
+    Provides application state and event handling for the responsibilities
+    described above.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import json
 import math
@@ -30,16 +51,19 @@ class PreferencesState(rx.State):
 
     @rx.event
     def load_setup(self):
+        """Restore saved preferences values and select initial setup mode."""
         self.editing = False
         self.load_saved_preferences()
 
     @rx.event
     def load_editor(self):
+        """Restore saved preferences values and select editing mode."""
         self.editing = True
         self.load_saved_preferences()
 
     @rx.event
     def load_saved_preferences(self):
+        """Restore supported saved preferences values and clear field errors."""
         try:
             with open(USER_DATA_FOLDER / "user_personalization_data.json", "r", encoding="utf-8") as f:
                 saved_data = json.load(f)
@@ -82,18 +106,39 @@ class PreferencesState(rx.State):
 
     @rx.event
     def set_calories(self, value: str):
+        """Update the optional manual daily calorie target field.
+
+        Args:
+            value: Value to validate, format, or assign.
+        """
         self.calories = value
 
     @rx.event
     def set_current_goal(self, value: str):
+        """Update the selected calorie-goal preference.
+
+        Args:
+            value: Value to validate, format, or assign.
+        """
         self.current_goal = value
 
     @rx.event
     def set_muscle_gain(self, checked: bool):
+        """Update the preference that shifts energy toward protein.
+
+        Args:
+            checked: Whether the corresponding preference is selected.
+        """
         self.muscle_gain = checked
 
     @rx.event
     def toggle_allergy(self, allergy: str, checked: bool):
+        """Add or remove a supported allergy from the selected restrictions.
+
+        Args:
+            allergy: Supported food-allergy label.
+            checked: Whether the corresponding preference is selected.
+        """
         if allergy not in FOOD_ALLERGIES:
             return
         if checked and allergy not in self.allergies:
@@ -103,6 +148,12 @@ class PreferencesState(rx.State):
 
     @rx.event
     def toggle_diet(self, diet: str, checked: bool):
+        """Add or remove a supported dietary pattern from the selected diets.
+
+        Args:
+            diet: Supported dietary-pattern label.
+            checked: Whether the corresponding preference is selected.
+        """
         if diet not in DIETS:
             return
         if checked and diet not in self.diet_types:
@@ -112,10 +163,22 @@ class PreferencesState(rx.State):
 
     @rx.event
     def set_fiber(self, value: list[int | float]):
+        """Update the daily fiber goal from the slider's first value.
+
+        Args:
+            value: Slider values whose first entry is the daily fiber target in
+                grams.
+        """
         self.fiber = value[0]
 
     @rx.event
     def toggle_religious_restriction(self, restriction: str, checked: bool):
+        """Add or remove a supported religious dietary restriction.
+
+        Args:
+            restriction: Supported religious dietary restriction.
+            checked: Whether the corresponding preference is selected.
+        """
         if restriction not in RELIGIOUS_RESTRICTIONS:
             return
         if checked and restriction not in self.religious_restrictions:
@@ -125,14 +188,35 @@ class PreferencesState(rx.State):
 
     @rx.var
     def fiber_label(self) -> str:
+        """Format the current daily fiber goal as a whole number.
+
+        Returns:
+            The fiber goal in grams without its unit suffix.
+        """
         return f"{float(self.fiber):.0f}"
 
     @rx.event
     def cancel(self):
+        """Leave the form without saving and return to the appropriate page.
+
+        Returns:
+            A redirect to the overview in editing mode or onboarding in setup mode.
+        """
         return rx.redirect("/overview" if self.editing else "/onboarding")
 
     @rx.event
     def submit(self, form_data):
+        """Validate and save preferences, record target history, and invalidate stale
+        plans.
+
+        Args:
+            form_data: Submitted form fields; missing values use the handler
+                defaults.
+
+        Returns:
+            The next setup event or overview redirect, or None if validation or
+            saving fails.
+        """
         self.save_error = ""
         self.calories_error = ""
         self.goal_error = ""

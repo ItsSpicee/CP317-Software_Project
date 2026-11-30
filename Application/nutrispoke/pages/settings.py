@@ -1,4 +1,26 @@
-"""Useful profile shortcuts and a clearly separated, explicit reset area."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      settings.py
+Purpose:     Useful profile shortcuts and a clearly separated, explicit reset
+             area.
+
+Description:
+    Defines the page layout and assembles shared components with application
+    state.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import reflex as rx
 
@@ -10,6 +32,17 @@ from ..states.navigation import NavigationState
 
 
 def _shortcut(icon: str, title: str, description: str, href: str) -> rx.Component:
+    """Build a settings shortcut to a related application page.
+
+    Args:
+        icon: Lucide icon name displayed by the component.
+        title: Heading displayed by the component.
+        description: Supporting text beneath the heading.
+        href: Destination route or URL.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.link(
         rx.el.span(rx.icon(icon, size=22, aria_hidden="true"), class_name="ns-settings-shortcut-icon"),
         rx.el.div(rx.el.h2(title), rx.el.p(description)),
@@ -19,6 +52,7 @@ def _shortcut(icon: str, title: str, description: str, href: str) -> rx.Componen
 
 
 def settings() -> rx.Component:
+    """Build the settings page with profile links and reset confirmation."""
     busy = GroceryState.busy | MealState.busy
     return page(
         workspace_header("A little housekeeping", "Settings",

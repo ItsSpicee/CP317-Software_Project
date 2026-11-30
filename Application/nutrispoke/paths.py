@@ -1,4 +1,26 @@
-"""Stable filesystem locations, independent of a module's package depth."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      paths.py
+Purpose:     Stable filesystem locations, independent of a module's package
+             depth.
+
+Description:
+    Supports application initialization and the responsibilities described
+    above.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 from pathlib import Path
 

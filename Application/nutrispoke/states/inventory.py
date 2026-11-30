@@ -1,4 +1,25 @@
-"""Manual inventory state and stock adjustment events."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      inventory.py
+Purpose:     Manual inventory state and stock adjustment events.
+
+Description:
+    Provides application state and event handling for the responsibilities
+    described above.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import reflex as rx
 
@@ -22,6 +43,7 @@ class InventoryState(rx.State):
 
     @rx.var
     def visible_rows(self) -> list[dict[str, str]]:
+        """Return inventory display rows matching the current category filter."""
         if self.category_filter == "all":
             return self.rows
         label = CATEGORY_LABELS[self.category_filter]
@@ -29,10 +51,16 @@ class InventoryState(rx.State):
 
     @rx.var
     def category_icon(self) -> str:
+        """Return the icon name for the selected inventory category."""
         return CATEGORY_ICONS.get(self.category_filter, "package")
 
     @rx.var
     def visible_summary(self) -> str:
+        """Summarize the count and gram weight of visible inventory items.
+
+        Returns:
+            The visible item count and total weight label.
+        """
         if self.category_filter == "all":
             return self.summary
         count = len(self.visible_rows)
@@ -41,15 +69,30 @@ class InventoryState(rx.State):
 
     @rx.event
     def filter_category(self, category: str):
+        """Select an inventory category and clear selection and status messages.
+
+        Args:
+            category: Inventory category filter, or all to show every item.
+        """
         self.category_filter = category if category in CATEGORY_LABELS else "all"
         self.selected = ""
         self.error = ""
         self.status = ""
 
     def _session_id(self) -> str:
+        """Resolve the persistent data identity for the current browser.
+
+        Returns:
+            The local user's persistent data-session identifier.
+        """
         return data_session(self.rx_router_session.client_token or "")
 
     def _apply(self, items: list[dict]):
+        """Update sorted inventory rows, total weight, and the selected item.
+
+        Args:
+            items: Inventory or grocery entries to process.
+        """
         self.rows = [
             {"name": item["name"], "quantity": f"{item['quantity_g']:,.6f}".rstrip("0").rstrip(".") + " g",
              "weight_g": str(item["quantity_g"]),
@@ -64,11 +107,17 @@ class InventoryState(rx.State):
             self.selected = ""
 
     def _failure(self, exc: Exception):
+        """Display an inventory validation or storage error and clear status.
+
+        Args:
+            exc: Exception raised by the backend operation.
+        """
         self.status = ""
         self.error = str(exc) if isinstance(exc, ValueError) else "Could not save inventory. Try again."
 
     @rx.event
     def load_inventory(self):
+        """Load saved inventory into display state and report read failures."""
         self.error = ""
         self.status = ""
         try:
@@ -81,6 +130,12 @@ class InventoryState(rx.State):
 
     @rx.event
     def add_item(self, form_data: dict):
+        """Validate and save a submitted stock addition, then refresh the display.
+
+        Args:
+            form_data: Submitted form fields; missing values use the handler
+                defaults.
+        """
         self.error = ""
         try:
             category = form_data.get("grocery_type", "")
@@ -93,12 +148,23 @@ class InventoryState(rx.State):
 
     @rx.event
     def select_item(self, name: str):
+        """Select an inventory item for adjustment and clear status messages.
+
+        Args:
+            name: Name displayed or matched by this operation.
+        """
         self.selected = name
         self.error = ""
         self.status = ""
 
     @rx.event
     def adjust_item(self, form_data: dict):
+        """Save a signed adjustment to the selected item and refresh the display.
+
+        Args:
+            form_data: Submitted form fields; missing values use the handler
+                defaults.
+        """
         self.error = ""
         try:
             name = self.selected
@@ -109,6 +175,11 @@ class InventoryState(rx.State):
 
     @rx.event
     def remove_entry(self, name: str):
+        """Delete a saved inventory entry and update the displayed stock.
+
+        Args:
+            name: Name displayed or matched by this operation.
+        """
         self.error = ""
         try:
             self._apply(stock.delete(name, session_id=self._session_id()))

@@ -1,4 +1,24 @@
-"""Application shell, navigation, and introductory layout."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      layout.py
+Purpose:     Application shell, navigation, and introductory layout.
+
+Description:
+    Provides shared interface components for use across the website.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import reflex as rx
 
@@ -7,6 +27,18 @@ from .nutrition import macro_donut, macro_legend_item
 
 
 def page(*children, current: str = "", setup: bool = False, class_name: str = "") -> rx.Component:
+    """Wrap page content in the setup or main application shell.
+
+    Args:
+        current: Current page key or one-based setup-step number.
+        setup: Whether to use the setup shell instead of the main navigation
+            shell.
+        class_name: CSS class names applied to the component.
+        *children: Page components placed inside the application shell.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     from ..states.navigation import NavigationState
 
     footer = rx.el.footer(
@@ -40,6 +72,11 @@ def page(*children, current: str = "", setup: bool = False, class_name: str = ""
     ]
 
     def navigation_links():
+        """Build navigation links with the current page marked active.
+
+        Returns:
+            Navigation link components for the desktop and mobile menus.
+        """
         return [
             rx.link(
                 rx.icon(icon, size=19, aria_hidden="true"), rx.el.span(label), href=href,
@@ -77,7 +114,18 @@ def page(*children, current: str = "", setup: bool = False, class_name: str = ""
 
 
 def workspace_header(eyebrow, title, description, icon: str, *buttons) -> rx.Component:
-    """A consistent landmark, with page-specific color and content below it."""
+    """Build a page heading with an icon and optional action buttons.
+
+    Args:
+        eyebrow: Short introductory text above the page title.
+        title: Heading displayed by the component.
+        description: Supporting text beneath the heading.
+        icon: Lucide icon name displayed by the component.
+        *buttons: Optional action components displayed beside the page heading.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.header(
         rx.el.div(
             rx.el.span(rx.icon(icon, size=24, aria_hidden="true"), class_name="ns-workspace-symbol"),
@@ -94,6 +142,14 @@ def workspace_header(eyebrow, title, description, icon: str, *buttons) -> rx.Com
 
 
 def steps(current: int) -> rx.Component:
+    """Build a three-step indicator showing completed and current steps.
+
+    Args:
+        current: Current page key or one-based setup-step number.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     pips = []
     for number in (1, 2, 3):
         class_name = "ns-pip"
@@ -111,7 +167,14 @@ def steps(current: int) -> rx.Component:
 
 
 def setup_progress(current: int) -> rx.Component:
-    """Named setup steps, readable at desktop and phone widths."""
+    """Build the labeled profile, preferences, and targets setup steps.
+
+    Args:
+        current: Current page key or one-based setup-step number.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.ol(
         *[
             rx.el.li(
@@ -131,6 +194,7 @@ def setup_progress(current: int) -> rx.Component:
 
 
 def home_splash() -> rx.Component:
+    """Build the introductory hero with its setup actions and sample chart."""
     return rx.el.section(
         rx.el.div(
             rx.el.p("Your nutrition companion", class_name="ns-kicker ns-splash-brand"),
@@ -175,6 +239,16 @@ def home_splash() -> rx.Component:
 
 
 def process(index: str, title: str, body: str) -> rx.Component:
+    """Build one numbered explanation of the setup process.
+
+    Args:
+        index: Step number displayed beside the process explanation.
+        title: Heading displayed by the component.
+        body: Explanation displayed for the process step.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.li(
         rx.el.span(index, class_name="ns-index"),
         rx.el.h3(title),

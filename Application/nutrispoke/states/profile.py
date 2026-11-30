@@ -1,4 +1,25 @@
-"""Profile form state, validation, and saved measurements."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      profile.py
+Purpose:     Profile form state, validation, and saved measurements.
+
+Description:
+    Provides application state and event handling for the responsibilities
+    described above.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import json
 import math
@@ -24,6 +45,15 @@ WEIGHT_UNITS = ["kg", "lb"]
 
 
 def _format_number(value) -> str:
+    """Format a finite numeric value for a profile field.
+
+    Args:
+        value: Value to validate, format, or assign.
+
+    Returns:
+        A compact number string, or an empty string for invalid or nonfinite
+        values.
+    """
     try:
         number = float(value)
     except (TypeError, ValueError):
@@ -36,6 +66,17 @@ def _format_number(value) -> str:
 
 
 def _convert_measure(value: str, factor: float) -> str:
+    """Convert a displayed measurement while preserving invalid input.
+
+    Args:
+        value: Value to validate, format, or assign.
+        factor: Multiplier converting the current measurement into the selected
+            unit.
+
+    Returns:
+        The converted number rounded to two decimals, or the original invalid
+        text.
+    """
     try:
         number = float(value)
     except (TypeError, ValueError):
@@ -46,6 +87,14 @@ def _convert_measure(value: str, factor: float) -> str:
 
 
 def _clean_name(value) -> str:
+    """Collapse whitespace in an optional profile name.
+
+    Args:
+        value: Value to validate, format, or assign.
+
+    Returns:
+        The normalized name, or an empty string for an absent value.
+    """
     return " ".join(str(value or "").split())
 
 
@@ -69,16 +118,19 @@ class ProfileState(rx.State):
 
     @rx.event
     def load_setup(self):
+        """Restore saved profile values and select initial setup mode."""
         self.editing = False
         self.load_saved_profile()
 
     @rx.event
     def load_editor(self):
+        """Restore saved profile values and select editing mode."""
         self.editing = True
         self.load_saved_profile()
 
     @rx.event
     def load_saved_profile(self):
+        """Restore supported saved profile values and clear field errors."""
         try:
             with open(USER_DATA_FOLDER / "user_data.json", "r", encoding="utf-8") as f:
                 saved = json.load(f)
@@ -110,24 +162,49 @@ class ProfileState(rx.State):
 
     @rx.event
     def set_name(self, value: str):
+        """Update the name field and clear its validation error.
+
+        Args:
+            value: New name selection or input text.
+        """
         self.name = value
         self.name_error = ""
 
     @rx.event
     def set_sex(self, value: str):
+        """Update the selected sex used by the nutrition calculation.
+
+        Args:
+            value: New sex selection or input text.
+        """
         self.sex = value
 
     @rx.event
     def set_activity_level(self, value: str):
+        """Update the activity level used by the nutrition calculation.
+
+        Args:
+            value: New activity level selection or input text.
+        """
         self.activity_level = value
 
     @rx.event
     def set_height(self, value: str):
+        """Update the displayed height and clear its validation error.
+
+        Args:
+            value: New height selection or input text.
+        """
         self.height = value
         self.height_error = ""
 
     @rx.event
     def set_height_unit(self, value: str):
+        """Convert the displayed height when switching between cm and inches.
+
+        Args:
+            value: New height unit selection or input text.
+        """
         if value not in HEIGHT_UNITS or value == self.height_unit:
             return
         factor = 2.54 if value == "cm" else 1 / 2.54
@@ -137,11 +214,21 @@ class ProfileState(rx.State):
 
     @rx.event
     def set_weight(self, value: str):
+        """Update the displayed weight and clear its validation error.
+
+        Args:
+            value: New weight selection or input text.
+        """
         self.weight = value
         self.weight_error = ""
 
     @rx.event
     def set_weight_unit(self, value: str):
+        """Convert the displayed weight when switching between kg and pounds.
+
+        Args:
+            value: New weight unit selection or input text.
+        """
         if value not in WEIGHT_UNITS or value == self.weight_unit:
             return
         factor = 0.45359237 if value == "kg" else 1 / 0.45359237
@@ -151,14 +238,34 @@ class ProfileState(rx.State):
 
     @rx.event
     def set_age(self, value: str):
+        """Update the age field.
+
+        Args:
+            value: New age selection or input text.
+        """
         self.age = value
 
     @rx.event
     def cancel(self):
+        """Leave the form without saving and return to the appropriate page.
+
+        Returns:
+            A redirect to the overview in editing mode or onboarding in setup mode.
+        """
         return rx.redirect("/overview" if self.editing else "/onboarding")
 
     @rx.event
     def submit(self, form_data: dict):
+        """Validate and save profile, record target history, and invalidate stale plans.
+
+        Args:
+            form_data: Submitted form fields; missing values use the handler
+                defaults.
+
+        Returns:
+            The next setup event or overview redirect, or None if validation or
+            saving fails.
+        """
         self.save_error = ""
         self.name_error = ""
         self.sex_error = ""

@@ -1,4 +1,25 @@
-"""Daily detail and historical progress state."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      tracking.py
+Purpose:     Daily detail and historical progress state.
+
+Description:
+    Provides application state and event handling for the responsibilities
+    described above.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 from typing import Any
 
@@ -28,6 +49,7 @@ class DailyTrackingState(IntakeDisplayMixin, rx.State):
 
     @rx.event
     def load_daily(self):
+        """Load the selected day's meals, historical targets, and intake comparisons."""
         self.latest_day = data.today().isoformat()
         if not self.day:
             self.day = self.latest_day
@@ -59,6 +81,15 @@ class DailyTrackingState(IntakeDisplayMixin, rx.State):
 
     @rx.event
     def choose_day(self, form_data: dict):
+        """Validate a submitted calendar day and schedule its report reload.
+
+        Args:
+            form_data: Submitted form fields; missing values use the handler
+                defaults.
+
+        Returns:
+            The daily reload event, or None when the submitted date is invalid.
+        """
         try:
             day = form_data.get("day", "")
             data.parse_day(day)
@@ -70,6 +101,11 @@ class DailyTrackingState(IntakeDisplayMixin, rx.State):
 
     @rx.event
     def show_today(self):
+        """Select today's local date and schedule a daily report reload.
+
+        Returns:
+            The daily report reload event.
+        """
         self.day = data.today().isoformat()
         return DailyTrackingState.load_daily
 
@@ -90,33 +126,52 @@ class ProgressState(rx.State):
 
     @rx.var
     def metric_label(self) -> str:
+        """Return the display name of the selected progress metric."""
         return METRICS[self.nutrient]
 
     @rx.var
     def metric_color(self) -> str:
+        """Return the chart color for the selected progress metric."""
         return COLORS[self.nutrient]
 
     @rx.var
     def metric_unit(self) -> str:
+        """Return kcal, kg, or g for the selected progress metric."""
         return "kcal" if self.nutrient == "calories" else "kg" if self.nutrient == "weight" else "g"
 
     @rx.event
     async def choose_span(self, span: str):
+        """Select a supported 7, 30, or 90 day range and refresh progress.
+
+        Args:
+            span: History range as the string 7, 30, or 90.
+        """
         if span in ("7", "30", "90"):
             self.span = span
             await self._refresh_progress()
 
     @rx.event
     async def choose_nutrient(self, nutrient: str):
+        """Select a supported nutrition or weight metric and refresh progress.
+
+        Args:
+            nutrient: Supported nutrient or weight metric key.
+        """
         if nutrient in METRICS:
             self.nutrient = nutrient
             await self._refresh_progress()
 
     @rx.event
     async def load_progress(self):
+        """Refresh progress while discarding previously cached page reports."""
         await self._refresh_progress(force=True)
 
     async def _refresh_progress(self, force: bool = False):
+        """Refresh charts and purchase summaries using revision-aware history caches.
+
+        Args:
+            force: Whether to discard the page report cache before refreshing.
+        """
         self.error = ""
         try:
             session_id = data_session(self.rx_router_session.client_token or "")

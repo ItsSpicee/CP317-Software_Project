@@ -1,4 +1,26 @@
-"""Profile setup and editing, with grouped fields and optional guidance."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      profile.py
+Purpose:     Profile setup and editing, with grouped fields and optional
+             guidance.
+
+Description:
+    Defines the page layout and assembles shared components with application
+    state.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import reflex as rx
 
@@ -8,6 +30,17 @@ from ..states.profile import ProfileState, SEX, ACTIVITY_LEVELS, HEIGHT_UNITS, W
 
 
 def _unit_toggle(options, value, handler, name: str) -> rx.Component:
+    """Build unit-selection buttons and the submitted hidden field.
+
+    Args:
+        options: Allowed option labels shown in the control.
+        value: Value to validate, format, or assign.
+        handler: Event handler invoked when the selection changes.
+        name: Name displayed or matched by this operation.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.div(
         rx.el.input(type="hidden", name=name, value=value),
         *[
@@ -23,6 +56,15 @@ def _unit_toggle(options, value, handler, name: str) -> rx.Component:
 
 
 def _section_heading(icon: str, title: str) -> rx.Component:
+    """Build a profile-section heading with an icon.
+
+    Args:
+        icon: Lucide icon name displayed by the component.
+        title: Heading displayed by the component.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.legend(
         rx.icon(icon, size=17, aria_hidden="true"), rx.el.span(title),
         class_name="ns-profile-section-heading",
@@ -30,6 +72,16 @@ def _section_heading(icon: str, title: str) -> rx.Component:
 
 
 def _explanation(icon: str, title: str, copy: str) -> rx.Component:
+    """Build a profile guidance block with an icon.
+
+    Args:
+        icon: Lucide icon name displayed by the component.
+        title: Heading displayed by the component.
+        copy: Supporting text displayed with the heading or option.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.li(
         rx.el.span(rx.icon(icon, size=19, aria_hidden="true"), class_name="ns-profile-note-icon"),
         rx.el.div(rx.el.h3(title), rx.el.p(copy)),
@@ -37,6 +89,14 @@ def _explanation(icon: str, title: str, copy: str) -> rx.Component:
 
 
 def onboarding(edit: bool = False) -> rx.Component:
+    """Build the profile setup or editing page.
+
+    Args:
+        edit: Whether to show the existing-user view instead of the setup flow.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return page(
         rx.el.div(
             *([] if edit else [setup_progress(1)]),

@@ -1,11 +1,27 @@
 """
-Personalized AI meal suggestions using Gemini.
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
 
-Meals are generated using saved dietary preferences,
-nutrition targets, and available grocery inventory.
+Module:      meal_planner.py
+Purpose:     Personalized AI meal suggestions using Gemini.
 
-Nutritional values are AI estimates and are not verified
-against a food database.
+Description:
+    Meals are generated using saved dietary preferences, nutrition targets, and
+    available grocery inventory.
+
+    Nutritional values are AI estimates and are not verified against a food
+    database.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
 """
 
 import json
@@ -215,7 +231,19 @@ Return the complete JSON response.
 # ============================================================
 
 def _read_json(path: Path) -> dict:
-    """Read saved JSON data without silently ignoring errors."""
+    """Read saved JSON data without silently ignoring errors.
+
+    Args:
+        path: Filesystem path of the JSON file or history record.
+
+    Returns:
+        The decoded JSON object.
+
+    Raises:
+        ValueError: If the file is not valid JSON or its top-level value is not
+            an object.
+        OSError: If the requested file cannot be read or saved.
+    """
     value = json.loads(path.read_text(encoding="utf-8"))
 
     if not isinstance(value, dict):
@@ -225,7 +253,19 @@ def _read_json(path: Path) -> dict:
 
 
 def _session_dir(session_id: str | None) -> Path:
-    """Use the same browser-session directory as other planners."""
+    """Resolve the shared planner directory and create session folders.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The session directory, or the shared data directory when no session is
+        given.
+
+    Raises:
+        ValueError: If a supplied session identifier contains no usable
+            characters.
+    """
     if not session_id:
         return USER_DATA_FOLDER
 
@@ -243,10 +283,32 @@ def _session_dir(session_id: str | None) -> Path:
 
 
 def suggestion_path(session_id: str | None = None) -> Path:
+    """Resolve the saved meal suggestion path.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The meal_suggestions.json path; session parents are created as needed.
+    """
     return _session_dir(session_id) / "meal_suggestions.json"
 
 
 def made_meals_path(session_id: str, day: str | None = None) -> Path:
+    """Resolve a session's meal history path for a calendar date.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+        day: Calendar date in YYYY-MM-DD format; None selects today in local
+            time.
+
+    Returns:
+        The dated meals_made JSON path.
+
+    Raises:
+        ValueError: If the date is not a calendar date in exact YYYY-MM-DD
+            format or the session is missing.
+    """
     day = day or datetime.now().astimezone().date().isoformat()
     # Reject arbitrary paths; dates must use YYYY-MM-DD.
     if datetime.strptime(day, "%Y-%m-%d").date().isoformat() != day:
@@ -255,6 +317,20 @@ def made_meals_path(session_id: str, day: str | None = None) -> Path:
 
 
 def get_made_meals(session_id: str, day: str | None = None) -> list[dict]:
+    """Read a session's completed meals for a calendar date.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+        day: Calendar date in YYYY-MM-DD format; None selects today in local
+            time.
+
+    Returns:
+        Completed meal records, or an empty list when the dated file is absent.
+
+    Raises:
+        ValueError: If required meal data is missing, malformed, or fails
+            validation.
+    """
     path = made_meals_path(session_id, day)
     if not path.exists():
         return []
@@ -265,7 +341,15 @@ def get_made_meals(session_id: str, day: str | None = None) -> list[dict]:
 
 
 def _save_json(path: Path, value: dict) -> None:
-    """Save JSON safely using an atomic file replacement."""
+    """Atomically replace a JSON file and remove its temporary file.
+
+    Args:
+        path: Filesystem path of the JSON file or history record.
+        value: Value to validate, format, or assign.
+
+    Raises:
+        OSError: If the requested file cannot be read or saved.
+    """
     text = json.dumps(
         value,
         indent=4,
@@ -284,7 +368,18 @@ def _save_json(path: Path, value: dict) -> None:
 
 
 def _require_session_id(session_id: str | None) -> str:
-    """Validate the browser session before using session-specific data."""
+    """Validate and trim the session used for meal planning.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The nonempty session identifier without surrounding whitespace.
+
+    Raises:
+        ValueError: If the session identifier is absent, blank, or not a
+            string.
+    """
     if not isinstance(session_id, str) or not session_id.strip():
         raise ValueError("A browser session is required.")
     return session_id.strip()
@@ -295,7 +390,19 @@ def _require_session_id(session_id: str | None) -> str:
 # ============================================================
 
 def _meal_context(session_id: str | None = None) -> dict:
-    """Retrieve profile, preferences, targets, and inventory."""
+    """Load nutrition targets, dietary preferences, and available inventory.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        Daily targets, goal choices, dietary restrictions, and available
+        ingredients.
+
+    Raises:
+        ValueError: If the session, saved dietary restrictions, or positive
+            calorie target is invalid.
+    """
     session_id = _require_session_id(session_id)
 
     profile = _read_json(USER_DATA_FOLDER / "user_data.json")
@@ -332,7 +439,17 @@ def _meal_context(session_id: str | None = None) -> dict:
 # ============================================================
 
 def _validate_meals(response: dict, *, allow_empty: bool = False) -> None:
-    """Validate generated meal structure and nutrition."""
+    """Validate the generated meal structure, ingredients, and nutrition.
+
+    Args:
+        response: Decoded planner response to validate or save.
+        allow_empty: Whether an empty meals list is an accepted insufficient-
+            stock response.
+
+    Raises:
+        ValueError: If required meal data is missing, malformed, or fails
+            validation.
+    """
     if not isinstance(response, dict):
         raise ValueError("Gemini must return a JSON object.")
 
@@ -414,7 +531,21 @@ def _request_meals(
     *,
     system_prompt: str = MEAL_GENERATION_PROMPT,
 ) -> dict:
-    """Send personalization and inventory data to Gemini."""
+    """Send personalization and inventory data to Gemini.
+
+    Args:
+        payload: Data sent to the planner or saved as a user submission.
+        system_prompt: Instructions supplied to Gemini for the requested
+            planning operation.
+
+    Returns:
+        A validated meal response; an empty meals list may signal insufficient
+        stock.
+
+    Raises:
+        ValueError: If planner inputs, Gemini configuration, or the returned
+            meal response are invalid.
+    """
     settings = {
         **dotenv_values(ENV_FILE),
         **os.environ,
@@ -467,7 +598,16 @@ def _request_meals(
 # ============================================================
 
 def _check_inventory(meal: dict, rows: list[dict]) -> None:
-    """Check the whole recipe, aggregating repeated ingredient names."""
+    """Check recipe quantities against stock, combining repeated names.
+
+    Args:
+        meal: Meal record containing recipe and nutrition values.
+        rows: Records used to calculate totals or render the requested view.
+
+    Raises:
+        InsufficientInventoryError: If recipe ingredients are unavailable or
+            consuming them would leave an invalid remainder.
+    """
     required = {}
     for ingredient in meal["ingredients"]:
         key = ingredient["name"].casefold()
@@ -488,6 +628,22 @@ def _check_inventory(meal: dict, rows: list[dict]) -> None:
 
 
 def _save_meals(response: dict, session_id: str | None = None) -> dict:
+    """Validate stock, assign a meal ID, and replace the saved suggestion.
+
+    Args:
+        response: Decoded planner response to validate or save.
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The saved single-meal response with notes and initial completion
+        status.
+
+    Raises:
+        InsufficientInventoryError: If recipe ingredients are unavailable or
+            consuming them would leave an invalid remainder.
+        OSError: If required records cannot be read or saved; inventory is
+            rolled back when a history write fails.
+    """
     session_id = _require_session_id(session_id)
     _validate_meals(response)
     rows = inventory.get_inventory(session_id=session_id)
@@ -499,7 +655,24 @@ def _save_meals(response: dict, session_id: str | None = None) -> dict:
 
 
 def generate_meal_suggestions(meal_type: str, *, session_id: str | None = None) -> dict:
-    """Generate one requested meal using only sufficient inventory ingredients."""
+    """Generate and save one requested meal from available ingredients.
+
+    Args:
+        meal_type: Requested Breakfast, Lunch, Dinner, Snack, or Dessert
+            category.
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The saved single-meal response with notes and a unique meal ID.
+
+    Raises:
+        ValueError: If planner inputs, Gemini configuration, or the returned
+            meal response are invalid.
+        InsufficientInventoryError: If recipe ingredients are unavailable or
+            consuming them would leave an invalid remainder.
+        OSError: If required records cannot be read or saved; inventory is
+            rolled back when a history write fails.
+    """
     session_id = _require_session_id(session_id)
     if meal_type not in MEAL_TYPES:
         raise ValueError("Choose Breakfast, Lunch, Dinner, Dessert, or Snack.")
@@ -521,7 +694,18 @@ def generate_meal_suggestions(meal_type: str, *, session_id: str | None = None) 
 
 
 def load_meal_suggestion(session_id: str) -> dict:
-    """Load the single suggestion and refresh its completion from history."""
+    """Load a suggestion and refresh its completion status from history.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The saved suggestion with the meal's current made flag.
+
+    Raises:
+        ValueError: If required meal data is missing, malformed, or fails
+            validation.
+    """
     result = _read_json(suggestion_path(_require_session_id(session_id)))
     _validate_meals(result)
     meal = result["meals"][0]
@@ -533,7 +717,23 @@ def load_meal_suggestion(session_id: str) -> dict:
 
 
 def mark_meal_made(meal_id: str, *, session_id: str) -> dict:
-    """Consume the current recipe once and append it to today's meal history."""
+    """Consume a recipe once and append it to today's meal history.
+
+    Args:
+        meal_id: Unique identifier of the meal to record or undo.
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        A mapping containing the completed meal and updated inventory.
+
+    Raises:
+        InsufficientInventoryError: If recipe ingredients are unavailable or
+            consuming them would leave an invalid remainder.
+        ValueError: If the session or meal is invalid, stale, or already marked
+            as made.
+        OSError: If required records cannot be read or saved; inventory is
+            rolled back when a history write fails.
+    """
     session_id = _require_session_id(session_id)
     with inventory._LOCK:
         result = load_meal_suggestion(session_id)
@@ -567,7 +767,21 @@ def mark_meal_made(meal_id: str, *, session_id: str) -> dict:
 
 
 def unmark_meal_made(meal_id: str, *, session_id: str) -> list[dict]:
-    """Remove one completed meal and restore exactly the quantities consumed."""
+    """Remove a completed meal and restore the quantities consumed.
+
+    Args:
+        meal_id: Unique identifier of the meal to record or undo.
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The restored session inventory.
+
+    Raises:
+        ValueError: If the meal was not completed or restoring its ingredients
+            violates inventory rules.
+        OSError: If required records cannot be read or saved; inventory is
+            rolled back when a history write fails.
+    """
     session_id = _require_session_id(session_id)
     with inventory._LOCK:
         path = find_record(

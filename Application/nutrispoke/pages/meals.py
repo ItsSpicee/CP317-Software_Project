@@ -1,4 +1,25 @@
-"""A recipe workspace for meals made from the food already on hand."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      meals.py
+Purpose:     A recipe workspace for meals made from the food already on hand.
+
+Description:
+    Defines the page layout and assembles shared components with application
+    state.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import reflex as rx
 
@@ -10,6 +31,14 @@ from ..states.meals import MealState
 
 
 def meal_card(meal):
+    """Build a suggested meal card with ingredients and completion actions.
+
+    Args:
+        meal: Meal record containing recipe and nutrition values.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.article(
         rx.el.div(
             rx.el.span(rx.icon("utensils", size=16, aria_hidden="true"), "From your kitchen", class_name="ns-recipe-eyebrow"),
@@ -47,6 +76,14 @@ def meal_card(meal):
 
 
 def history_row(meal):
+    """Build a completed-meal row with an undo action.
+
+    Args:
+        meal: Meal record containing recipe and nutrition values.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.li(
         rx.el.span(rx.icon("circle-check", size=18, aria_hidden="true"), meal["name"]),
         press("Undo made", "secondary", on_click=MealState.unmark_meal_made(meal["meal_id"]), disabled=MealState.busy),
@@ -55,6 +92,7 @@ def history_row(meal):
 
 
 def meals() -> rx.Component:
+    """Build the meal generation and completion-history page."""
     return page(
         workspace_header("Make something of what you have", "Meals",
                          "One recipe, built around your kitchen. Choose a meal type and see what comes together.",

@@ -1,4 +1,25 @@
-"""Read-only reports over the existing session meal and purchase records."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      tracking_data.py
+Purpose:     Read-only reports over the existing session meal and purchase
+             records.
+
+Description:
+    Provides backend support for the responsibilities described above.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import json
 import math
@@ -17,7 +38,15 @@ _DATED_PURCHASE = re.compile(r"grocery_purchase_(\d{4}-\d{2}-\d{2})_\d{6}_[0-9a-
 
 
 def history_revision(session_id: str) -> tuple:
-    """Freshness token for a page's server-only report cache, including midnight."""
+    """Build a report freshness token from the date and saved history.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        A token covering today's date, the session folder, and history
+        metadata.
+    """
     folder = _folder(session_id)
     return (today().isoformat(), str(folder),
             file_signature(USER_DATA_FOLDER / "profile_history.json"),
@@ -26,10 +55,24 @@ def history_revision(session_id: str) -> tuple:
 
 
 def today() -> date:
+    """Return today's date in the machine's local timezone."""
     return datetime.now().astimezone().date()
 
 
 def parse_day(value: str) -> date:
+    """Validate an ISO calendar date on or before today.
+
+    Args:
+        value: Calendar date text in exact YYYY-MM-DD format, on or before
+            today.
+
+    Returns:
+        The parsed date.
+
+    Raises:
+        ValueError: If the date is malformed, not canonical ISO format, or in
+            the future.
+    """
     try:
         day = date.fromisoformat(value)
         if day.isoformat() != value or day > today():
@@ -40,6 +83,18 @@ def parse_day(value: str) -> date:
 
 
 def _folder(session_id: str) -> Path:
+    """Resolve the tracking directory for a validated session identifier.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The session's data directory without creating it.
+
+    Raises:
+        ValueError: If the session identifier is empty or contains unsupported
+            characters.
+    """
     if not isinstance(session_id, str) or not session_id or any(
         not (char.isalnum() or char in "-_") for char in session_id
     ):
@@ -48,6 +103,18 @@ def _folder(session_id: str) -> Path:
 
 
 def _read(path: Path) -> dict:
+    """Read and validate a saved tracking JSON object.
+
+    Args:
+        path: Filesystem path of the JSON file or history record.
+
+    Returns:
+        The decoded history object.
+
+    Raises:
+        ValueError: If a supplied value, report range, or saved history record
+            is invalid.
+    """
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, UnicodeError) as exc:
@@ -58,13 +125,38 @@ def _read(path: Path) -> dict:
 
 
 def _number(value) -> float:
+    """Require a finite, nonnegative numeric history value.
+
+    Args:
+        value: Value to validate, format, or assign.
+
+    Returns:
+        The validated value as a float.
+
+    Raises:
+        ValueError: If a supplied value, report range, or saved history record
+            is invalid.
+    """
     if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
         raise ValueError("Saved tracking history contains invalid nutrition or quantities.")
     return float(value)
 
 
 def daily_report(session_id: str, day: str) -> dict:
-    """Full-recipe totals, matching the overview; no record means unlogged."""
+    """Summarize completed meals and full-recipe nutrients for a date.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+        day: Calendar date in YYYY-MM-DD format.
+
+    Returns:
+        The date, meal rows, and totals; missing history produces no meals and
+        zero totals.
+
+    Raises:
+        ValueError: If a supplied value, report range, or saved history record
+            is invalid.
+    """
     parse_day(day)
     path = _folder(session_id) / "meals_made" / f"meals_{day}.json"
     meals = _read(path).get("meals") if path.exists() else []
@@ -81,7 +173,20 @@ def daily_report(session_id: str, day: str) -> dict:
 
 
 def history_report(session_id: str, days: int) -> dict:
-    """Calendar-day series and purchases; unlogged nutrition remains unknown."""
+    """Build a calendar-day nutrition, weight, and purchase report.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+        days: Report window length; must be 7, 30, or 90 calendar days.
+
+    Returns:
+        A copy of the report with daily series, purchases, counts, and logged-
+        day averages.
+
+    Raises:
+        ValueError: If a supplied value, report range, or saved history record
+            is invalid.
+    """
     if type(days) is not int or days not in (7, 30, 90):
         raise ValueError("Choose a 7, 30, or 90 day range.")
     revision = history_revision(session_id)
@@ -91,6 +196,22 @@ def history_report(session_id: str, days: int) -> dict:
 
 @lru_cache(maxsize=6)
 def _cached_history_report(session_id: str, days: int, revision: tuple) -> dict:
+    """Assemble and cache a history report for a specific revision.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+        days: Report window length; must be 7, 30, or 90 calendar days.
+        revision: Date and filesystem metadata identifying the report-cache
+            revision.
+
+    Returns:
+        Daily series, purchase rows, meal counts, and averages over logged
+        days.
+
+    Raises:
+        ValueError: If a supplied value, report range, or saved history record
+            is invalid.
+    """
     folder = _folder(session_id)
     saved_profiles = snapshots()
     end = date.fromisoformat(revision[0])

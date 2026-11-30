@@ -1,4 +1,25 @@
-"""Introductory landing page."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      index.py
+Purpose:     Introductory landing page.
+
+Description:
+    Defines the page layout and assembles shared components with application
+    state.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import reflex as rx
 
@@ -6,6 +27,7 @@ from ..components.layout import home_splash, page, process
 
 
 def index() -> rx.Component:
+    """Build the introductory landing page."""
     return page(
         home_splash(),
         rx.el.section(

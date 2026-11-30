@@ -1,4 +1,26 @@
-"""A calm trend explorer with real dated nutrition, weight, and purchase data."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      progress.py
+Purpose:     A calm trend explorer with real dated nutrition, weight, and
+             purchase data.
+
+Description:
+    Defines the page layout and assembles shared components with application
+    state.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import reflex as rx
 
@@ -11,6 +33,7 @@ METRIC_ICONS = {"calories": "flame", "protein": "beef", "carbs": "wheat", "fat":
 
 
 def progress() -> rx.Component:
+    """Build the historical nutrition, weight, and purchase explorer."""
     state = ProgressState
     return page(
         workspace_header("Patterns, at your own pace", "Progress",

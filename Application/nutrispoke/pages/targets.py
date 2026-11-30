@@ -1,4 +1,26 @@
-"""Expressive target reveal with a live macro wheel and local interactions."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      targets.py
+Purpose:     Expressive target reveal with a live macro wheel and local
+             interactions.
+
+Description:
+    Defines the page layout and assembles shared components with application
+    state.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import reflex as rx
 
@@ -16,6 +38,14 @@ MACROS = (
 
 
 def _wheel_arc(segment):
+    """Build an SVG macro segment with its interactive label.
+
+    Args:
+        segment: Macro segment data containing its SVG path and display labels.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.cond(
         segment["path"] != "",
         rx.el.g(
@@ -29,6 +59,7 @@ def _wheel_arc(segment):
 
 
 def _wheel() -> rx.Component:
+    """Build the live calorie-share wheel and central readout."""
     return rx.el.div(
         rx.el.div(
             rx.el.svg(
@@ -62,6 +93,17 @@ def _wheel() -> rx.Component:
 
 
 def _macro_card(key: str, label: str, icon: str, copy: str) -> rx.Component:
+    """Build a daily nutrient target card.
+
+    Args:
+        key: Field containing the record identifier.
+        label: Visible label for the component or operation.
+        icon: Lucide icon name displayed by the component.
+        copy: Supporting text displayed with the heading or option.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.article(
         rx.el.div(
             rx.el.span(rx.icon(icon, size=20, aria_hidden="true"), class_name="ns-target-card-icon"),
@@ -85,6 +127,14 @@ def _macro_card(key: str, label: str, icon: str, copy: str) -> rx.Component:
 
 
 def targets(edit: bool = True) -> rx.Component:
+    """Build the target reveal for setup or an existing profile.
+
+    Args:
+        edit: Whether to show the existing-user view instead of the setup flow.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return page(
         rx.el.div(
             *([] if edit else [setup_progress(3)]),

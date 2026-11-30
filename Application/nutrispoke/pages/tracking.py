@@ -1,4 +1,25 @@
-"""Detailed daily tracker, extending the overview's macro rings."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      tracking.py
+Purpose:     Detailed daily tracker, extending the overview's macro rings.
+
+Description:
+    Defines the page layout and assembles shared components with application
+    state.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import reflex as rx
 
@@ -10,6 +31,7 @@ from ..states.tracking import DailyTrackingState, LABELS
 
 
 def daily_tracking() -> rx.Component:
+    """Build the daily meal log and nutrition-to-target comparison page."""
     state = DailyTrackingState
     return page(
         workspace_header("One day, a clearer picture", "Daily tracking",

@@ -1,4 +1,25 @@
-"""The main overview and its compact data summaries."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      overview.py
+Purpose:     The main overview and its compact data summaries.
+
+Description:
+    Defines the page layout and assembles shared components with application
+    state.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import reflex as rx
 
@@ -10,6 +31,15 @@ from ..states.overview import OverviewState
 
 
 def category_tiles(counts, label: str) -> rx.Component:
+    """Build inventory-category counts with their labels and icons.
+
+    Args:
+        counts: Inventory counts keyed by grocery category.
+        label: Visible label for the component or operation.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.ul(
         *[
             rx.el.li(
@@ -31,6 +61,14 @@ def category_tiles(counts, label: str) -> rx.Component:
 
 
 def overview_meal_row(meal):
+    """Build a compact completed-meal summary row.
+
+    Args:
+        meal: Meal record containing recipe and nutrition values.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.li(
         rx.match(
             meal["macro"],
@@ -44,6 +82,7 @@ def overview_meal_row(meal):
 
 
 def overview() -> rx.Component:
+    """Build the overview of targets, intake, inventory, and meal history."""
     return page(
         workspace_header("Your day, connected", OverviewState.welcome, OverviewState.intent_line,
                          "layout-dashboard", go("Add food", "/inventory", "secondary"), go("Make a meal", "/meals", "primary")),

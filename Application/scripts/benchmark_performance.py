@@ -1,8 +1,27 @@
-"""Repeatable local benchmarks using synthetic data, never the user's files.
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
 
-Run from Application: python scripts/benchmark_performance.py [--profile]
-Timings exclude imports and fixture creation; these are not browser FPS or API
-latency measurements. File-read counts make the I/O changes reproducible.
+Module:      benchmark_performance.py
+Purpose:     Repeatable local benchmarks using synthetic data, never the user's
+             files.
+
+Description:
+    Run from Application: python scripts/benchmark_performance.py [--profile]
+    Timings exclude imports and fixture creation; these are not browser FPS or
+    API latency measurements. File-read counts make the I/O changes
+    reproducible.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
 """
 
 import cProfile
@@ -28,12 +47,29 @@ from reflex.utils.serializers import serialize
 
 
 def write(root, relative, value):
+    """Write a synthetic JSON fixture beneath the temporary benchmark root.
+
+    Args:
+        root: Temporary directory used exclusively for synthetic benchmark
+            data.
+        relative: Fixture file path relative to the temporary root.
+        value: Synthetic JSON data to serialize.
+    """
     path = root / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value), encoding="utf-8")
 
 
 def fixture(root):
+    """Create two years of synthetic meal, profile, and purchase records.
+
+    Args:
+        root: Temporary directory used exclusively for synthetic benchmark
+            data.
+
+    Returns:
+        The nutrient totals used in the synthetic meal fixture.
+    """
     today = tracking_data.today()
     nutrients = dict(calories=600, protein=35, carbs=70, fat=20, fiber=8)
     meal = {"meal_id": "prepared", "name": "Rice bowl", "description": "Synthetic recipe",
@@ -60,7 +96,15 @@ def fixture(root):
 
 
 def measure(label, operation):
+    """Print five-run timings and warm file-read counts for an operation.
+
+    Args:
+        label: Visible label for the component or operation.
+        operation: Zero-argument callable whose execution time and reads are
+            measured.
+    """
     def run():
+        """Run the benchmark operation, awaiting asynchronous results when needed."""
         result = operation()
         if inspect.isawaitable(result):
             asyncio.run(result)
@@ -74,6 +118,16 @@ def measure(label, operation):
     read_text = Path.read_text
 
     def count(path, *args, **kwargs):
+        """Count a benchmark file read before delegating to Path.read_text.
+
+        Args:
+            path: Path instance intercepted by the patched read_text method.
+            *args: Additional positional arguments forwarded to Path.read_text.
+            **kwargs: Additional keyword arguments forwarded to Path.read_text.
+
+        Returns:
+            The file text returned by the original Path.read_text method.
+        """
         nonlocal reads
         reads += 1
         return read_text(path, *args, **kwargs)
@@ -84,6 +138,7 @@ def measure(label, operation):
 
 
 def main():
+    """Run isolated synthetic benchmarks and optional cumulative-time profiling."""
     with tempfile.TemporaryDirectory(prefix=".perf-", dir=APP_ROOT) as directory, ExitStack() as stack:
         root = Path(directory)
         nutrients = fixture(root)
@@ -96,6 +151,7 @@ def main():
         measure("Progress page load", lambda: ProgressState.load_progress.fn(state))
 
         async def switch_metrics():
+            """Exercise six progress metric changes against the synthetic report cache."""
             for metric in ("protein", "carbs", "fat", "fiber", "weight", "calories"):
                 await ProgressState.choose_nutrient.fn(state, metric)
 

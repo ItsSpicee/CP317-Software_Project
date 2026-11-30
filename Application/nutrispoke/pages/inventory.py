@@ -1,4 +1,26 @@
-"""Inventory workspace with a compact stock ledger and inline adjustments."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      inventory.py
+Purpose:     Inventory workspace with a compact stock ledger and inline
+             adjustments.
+
+Description:
+    Defines the page layout and assembles shared components with application
+    state.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import reflex as rx
 
@@ -8,6 +30,14 @@ from ..states.inventory import InventoryState, CATEGORY_LABELS
 
 
 def inventory_row(item) -> rx.Component:
+    """Build an inventory row with adjustment and removal actions.
+
+    Args:
+        item: Grocery or inventory entry to process.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.li(
         rx.el.div(
             rx.el.span(rx.icon(item["icon"], size=21, aria_hidden="true"), class_name="ns-stock-icon"),
@@ -26,6 +56,7 @@ def inventory_row(item) -> rx.Component:
 
 
 def _adjustment() -> rx.Component:
+    """Build the signed gram-adjustment form for the selected item."""
     return rx.cond(
         InventoryState.selected != "",
         rx.el.section(
@@ -47,6 +78,7 @@ def _adjustment() -> rx.Component:
 
 
 def inventory_page() -> rx.Component:
+    """Build the inventory page with stock filters and editing forms."""
     return page(
         workspace_header(
             "Your kitchen, accounted for", "Inventory",

@@ -1,4 +1,25 @@
-"""Sprint 2 tests for grocery and meal planning, inventory, and meal history."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      test_sprint_2.py
+Purpose:     Sprint 2 tests for grocery and meal planning, inventory, and meal
+             history.
+
+Description:
+    Exercises the sprint features using the test cases defined in this module.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import copy
 import json
@@ -24,6 +45,7 @@ from nutrispoke.backend import meal_planner as mp
 class TestGroceryPlanner(unittest.TestCase):
 
     def setUp(self):
+        """Create isolated planner storage, patched paths, and valid test fixtures."""
         self.temp_dir = tempfile.TemporaryDirectory()
         self.data_folder = Path(self.temp_dir.name)
 
@@ -100,11 +122,18 @@ class TestGroceryPlanner(unittest.TestCase):
         }
 
     def tearDown(self):
+        """Restore patched planner paths and clean up temporary test storage."""
         self.inventory_patcher.stop()
         self.folder_patcher.stop()
         self.temp_dir.cleanup()
 
     def write_json(self, path, data):
+        """Write a JSON fixture and create its parent directories.
+
+        Args:
+            path: Filesystem path of the JSON file or history record.
+            data: Data mapping to validate, read, or serialize.
+        """
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data), encoding="utf-8")
 
@@ -113,6 +142,7 @@ class TestGroceryPlanner(unittest.TestCase):
     # -------------------------
 
     def test_read_json_returns_dictionary(self):
+        """Verify that read json returns dictionary."""
         path = self.data_folder / "test.json"
         self.write_json(path, {"name": "Test"})
 
@@ -121,6 +151,7 @@ class TestGroceryPlanner(unittest.TestCase):
         self.assertEqual(result, {"name": "Test"})
 
     def test_read_json_rejects_non_dictionary(self):
+        """Verify that read json rejects non dictionary."""
         path = self.data_folder / "test.json"
         self.write_json(path, ["item1", "item2"])
 
@@ -133,6 +164,12 @@ class TestGroceryPlanner(unittest.TestCase):
 
     @patch.object(gp, "get_targets")
     def test_planning_context_returns_correct_data(self, mock_targets):
+        """Verify that planning context returns correct data.
+
+        Args:
+            mock_targets: Mocked targets dependency supplied by the patch
+                decorator.
+        """
         mock_targets.return_value = self.targets
 
         result = gp._planning_context([])
@@ -146,6 +183,12 @@ class TestGroceryPlanner(unittest.TestCase):
 
     @patch.object(gp, "get_targets")
     def test_planning_context_rejects_invalid_allergies(self, mock_targets):
+        """Verify that planning context rejects invalid allergies.
+
+        Args:
+            mock_targets: Mocked targets dependency supplied by the patch
+                decorator.
+        """
         self.preferences["allergies"] = ["Peanuts", ""]
         self.write_json(
             self.data_folder / "user_personalization_data.json",
@@ -159,6 +202,12 @@ class TestGroceryPlanner(unittest.TestCase):
 
     @patch.object(gp, "get_targets")
     def test_planning_context_rejects_invalid_diet_types(self, mock_targets):
+        """Verify that planning context rejects invalid diet types.
+
+        Args:
+            mock_targets: Mocked targets dependency supplied by the patch
+                decorator.
+        """
         self.preferences["diet_types"] = "Vegetarian"
         self.write_json(
             self.data_folder / "user_personalization_data.json",
@@ -172,6 +221,12 @@ class TestGroceryPlanner(unittest.TestCase):
 
     @patch.object(gp, "get_targets")
     def test_planning_context_requires_positive_calories(self, mock_targets):
+        """Verify that planning context requires positive calories.
+
+        Args:
+            mock_targets: Mocked targets dependency supplied by the patch
+                decorator.
+        """
         invalid_targets = self.targets.copy()
         invalid_targets["calories"] = 0
         mock_targets.return_value = invalid_targets
@@ -184,19 +239,23 @@ class TestGroceryPlanner(unittest.TestCase):
     # -------------------------
 
     def test_validate_suggestion_accepts_valid_suggestion(self):
+        """Verify that validate suggestion accepts valid suggestion."""
         gp._validate_suggestion(self.valid_suggestion)
 
     def test_validate_suggestion_rejects_non_dictionary(self):
+        """Verify that validate suggestion rejects non dictionary."""
         with self.assertRaises(ValueError):
             gp._validate_suggestion(["not", "a", "dictionary"])
 
     def test_validate_suggestion_rejects_missing_items(self):
+        """Verify that validate suggestion rejects missing items."""
         with self.assertRaises(ValueError):
             gp._validate_suggestion({
                 "notes": "No items"
             })
 
     def test_validate_suggestion_rejects_empty_items(self):
+        """Verify that validate suggestion rejects empty items."""
         with self.assertRaises(ValueError):
             gp._validate_suggestion({
                 "items": [],
@@ -204,6 +263,7 @@ class TestGroceryPlanner(unittest.TestCase):
             })
 
     def test_validate_suggestion_rejects_missing_notes(self):
+        """Verify that validate suggestion rejects missing notes."""
         suggestion = self.valid_suggestion.copy()
         suggestion.pop("notes")
 
@@ -211,6 +271,7 @@ class TestGroceryPlanner(unittest.TestCase):
             gp._validate_suggestion(suggestion)
 
     def test_validate_suggestion_rejects_invalid_grocery_type(self):
+        """Verify that validate suggestion rejects invalid grocery type."""
         suggestion = json.loads(json.dumps(self.valid_suggestion))
         suggestion["items"][0]["grocery_type"] = "frozen"
 
@@ -218,6 +279,7 @@ class TestGroceryPlanner(unittest.TestCase):
             gp._validate_suggestion(suggestion)
 
     def test_validate_suggestion_rejects_empty_item_name(self):
+        """Verify that validate suggestion rejects empty item name."""
         suggestion = json.loads(json.dumps(self.valid_suggestion))
         suggestion["items"][0]["name"] = ""
 
@@ -225,6 +287,7 @@ class TestGroceryPlanner(unittest.TestCase):
             gp._validate_suggestion(suggestion)
 
     def test_validate_suggestion_rejects_zero_quantity(self):
+        """Verify that validate suggestion rejects zero quantity."""
         suggestion = json.loads(json.dumps(self.valid_suggestion))
         suggestion["items"][0]["quantity_g"] = 0
 
@@ -232,6 +295,7 @@ class TestGroceryPlanner(unittest.TestCase):
             gp._validate_suggestion(suggestion)
 
     def test_validate_suggestion_rejects_negative_nutrients(self):
+        """Verify that validate suggestion rejects negative nutrients."""
         suggestion = json.loads(json.dumps(self.valid_suggestion))
         suggestion["items"][0]["protein"] = -10
 
@@ -239,6 +303,7 @@ class TestGroceryPlanner(unittest.TestCase):
             gp._validate_suggestion(suggestion)
 
     def test_validate_suggestion_rejects_boolean_values(self):
+        """Verify that validate suggestion rejects boolean values."""
         suggestion = json.loads(json.dumps(self.valid_suggestion))
         suggestion["items"][0]["calories"] = True
 
@@ -250,6 +315,7 @@ class TestGroceryPlanner(unittest.TestCase):
     # -------------------------
 
     def test_suggestion_path_uses_default_folder(self):
+        """Verify that suggestion path uses default folder."""
         result = gp.suggestion_path()
 
         self.assertEqual(
@@ -258,6 +324,7 @@ class TestGroceryPlanner(unittest.TestCase):
         )
 
     def test_inventory_path_uses_default_folder(self):
+        """Verify that inventory path uses default folder."""
         result = gp.inventory_path()
 
         self.assertEqual(
@@ -266,6 +333,7 @@ class TestGroceryPlanner(unittest.TestCase):
         )
 
     def test_session_paths_are_separate(self):
+        """Verify that session paths are separate."""
         first_path = gp.suggestion_path("session1")
         second_path = gp.suggestion_path("session2")
 
@@ -274,11 +342,13 @@ class TestGroceryPlanner(unittest.TestCase):
         self.assertTrue(second_path.parent.exists())
 
     def test_session_id_is_sanitized(self):
+        """Verify that session id is sanitized."""
         result = gp.suggestion_path("session/123")
 
         self.assertEqual(result.parent.name, "session123")
 
     def test_invalid_session_id_is_rejected(self):
+        """Verify that invalid session id is rejected."""
         with self.assertRaises(ValueError):
             gp.suggestion_path("///")
 
@@ -287,6 +357,7 @@ class TestGroceryPlanner(unittest.TestCase):
     # -------------------------
 
     def test_save_suggestion_calculates_weekly_totals(self):
+        """Verify that save suggestion calculates weekly totals."""
         result = gp._save_suggestion(self.valid_suggestion, [])
 
         self.assertEqual(
@@ -302,6 +373,7 @@ class TestGroceryPlanner(unittest.TestCase):
         self.assertEqual(saved, result)
 
     def test_save_suggestion_uses_session_folder(self):
+        """Verify that save suggestion uses session folder."""
         result = gp._save_suggestion(
             self.valid_suggestion,
             [],
@@ -318,6 +390,7 @@ class TestGroceryPlanner(unittest.TestCase):
         )
 
     def test_record_purchase_adds_inventory_and_saves_history(self):
+        """Verify that record purchase adds inventory and saves history."""
         suggestion = gp._save_suggestion(self.valid_suggestion, [], "buyer")
         result = gp.record_purchase(suggestion, session_id="buyer")
         self.assertEqual(result, gp.inventory.get_inventory(session_id="buyer"))
@@ -332,6 +405,7 @@ class TestGroceryPlanner(unittest.TestCase):
         self.assertEqual(result, gp.inventory.get_inventory(session_id="buyer"))
 
     def test_record_purchase_rejects_invalid_suggestion(self):
+        """Verify that record purchase rejects invalid suggestion."""
         invalid = {
             "items": [],
             "notes": "Invalid"
@@ -351,6 +425,14 @@ class TestGroceryPlanner(unittest.TestCase):
     def test_generate_weekly_plan_saves_suggestion(
         self, mock_targets, mock_request
     ):
+        """Verify that generate weekly plan saves suggestion.
+
+        Args:
+            mock_targets: Mocked targets dependency supplied by the patch
+                decorator.
+            mock_request: Mocked request dependency supplied by the patch
+                decorator.
+        """
         mock_targets.return_value = self.targets
         mock_request.return_value = self.valid_suggestion
 
@@ -368,6 +450,14 @@ class TestGroceryPlanner(unittest.TestCase):
     def test_generate_weekly_plan_uses_session(
         self, mock_targets, mock_request
     ):
+        """Verify that generate weekly plan uses session.
+
+        Args:
+            mock_targets: Mocked targets dependency supplied by the patch
+                decorator.
+            mock_request: Mocked request dependency supplied by the patch
+                decorator.
+        """
         mock_targets.return_value = self.targets
         mock_request.return_value = self.valid_suggestion
 
@@ -383,14 +473,17 @@ class TestGroceryPlanner(unittest.TestCase):
     # -------------------------
 
     def test_revision_rejects_empty_feedback(self):
+        """Verify that revision rejects empty feedback."""
         with self.assertRaises(ValueError):
             gp.revise_weekly_plan("")
 
     def test_revision_rejects_non_string_feedback(self):
+        """Verify that revision rejects non string feedback."""
         with self.assertRaises(ValueError):
             gp.revise_weekly_plan(None)
 
     def test_revision_requires_saved_suggestion(self):
+        """Verify that revision requires saved suggestion."""
         with self.assertRaises(FileNotFoundError):
             gp.revise_weekly_plan("Add more vegetables")
 
@@ -399,6 +492,14 @@ class TestGroceryPlanner(unittest.TestCase):
     def test_revision_updates_saved_suggestion(
         self, mock_targets, mock_request
     ):
+        """Verify that revision updates saved suggestion.
+
+        Args:
+            mock_targets: Mocked targets dependency supplied by the patch
+                decorator.
+            mock_request: Mocked request dependency supplied by the patch
+                decorator.
+        """
         mock_targets.return_value = self.targets
 
         gp._save_suggestion(self.valid_suggestion, [])
@@ -424,6 +525,7 @@ class TestGroceryPlanner(unittest.TestCase):
     # -------------------------
 
     def test_invalidate_weekly_plan_removes_saved_files(self):
+        """Verify that invalidate weekly plan removes saved files."""
         gp._save_suggestion(self.valid_suggestion, [])
         gp._save_json(gp.inventory_path(), self.valid_suggestion)
 
@@ -433,6 +535,7 @@ class TestGroceryPlanner(unittest.TestCase):
         self.assertFalse(gp.inventory_path().exists())
 
     def test_invalidate_weekly_plan_removes_session_files(self):
+        """Verify that invalidate weekly plan removes session files."""
         suggestion = gp._save_suggestion(
             self.valid_suggestion,
             [],
@@ -459,6 +562,11 @@ class TestGroceryPlanner(unittest.TestCase):
     @patch.object(gp, "dotenv_values", return_value={})
     @patch.dict("os.environ", {}, clear=True)
     def test_request_suggestion_requires_api_key(self, mock_dotenv):
+        """Verify that request suggestion requires api key.
+
+        Args:
+            mock_dotenv: Mocked dotenv dependency supplied by the patch decorator.
+        """
         with self.assertRaises(ValueError):
             gp._request_suggestion(
                 {},
@@ -470,6 +578,11 @@ class TestGroceryPlanner(unittest.TestCase):
     })
     @patch.dict("os.environ", {}, clear=True)
     def test_request_suggestion_requires_model(self, mock_dotenv):
+        """Verify that request suggestion requires model.
+
+        Args:
+            mock_dotenv: Mocked dotenv dependency supplied by the patch decorator.
+        """
         with self.assertRaises(ValueError):
             gp._request_suggestion(
                 {},
@@ -484,6 +597,12 @@ class TestGroceryPlanner(unittest.TestCase):
     def test_request_suggestion_returns_valid_response(
         self, mock_client, mock_dotenv
     ):
+        """Verify that request suggestion returns valid response.
+
+        Args:
+            mock_client: Mocked client dependency supplied by the patch decorator.
+            mock_dotenv: Mocked dotenv dependency supplied by the patch decorator.
+        """
         response = MagicMock()
         response.candidates = [
             MagicMock(finish_reason=types.FinishReason.STOP)
@@ -511,6 +630,12 @@ class TestGroceryPlanner(unittest.TestCase):
     def test_request_suggestion_rejects_unfinished_response(
         self, mock_client, mock_dotenv
     ):
+        """Verify that request suggestion rejects unfinished response.
+
+        Args:
+            mock_client: Mocked client dependency supplied by the patch decorator.
+            mock_dotenv: Mocked dotenv dependency supplied by the patch decorator.
+        """
         response = MagicMock()
         response.candidates = [
             MagicMock(finish_reason=types.FinishReason.MAX_TOKENS)
@@ -535,6 +660,12 @@ class TestGroceryPlanner(unittest.TestCase):
     def test_request_suggestion_rejects_invalid_json(
         self, mock_client, mock_dotenv
     ):
+        """Verify that request suggestion rejects invalid json.
+
+        Args:
+            mock_client: Mocked client dependency supplied by the patch decorator.
+            mock_dotenv: Mocked dotenv dependency supplied by the patch decorator.
+        """
         response = MagicMock()
         response.candidates = [
             MagicMock(finish_reason=types.FinishReason.STOP)
@@ -555,6 +686,7 @@ class TestGroceryPlanner(unittest.TestCase):
 
 class TestMealPlanner(unittest.TestCase):
     def setUp(self):
+        """Create isolated planner storage, patched paths, and valid test fixtures."""
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
@@ -575,16 +707,44 @@ class TestMealPlanner(unittest.TestCase):
         mp._save_json(self.root / "user_personalization_data.json", {})
 
     def stock(self, amount=500, session="a"):
+        """Add rice stock to the selected test session.
+
+        Args:
+            amount: Weight to add or remove, in grams.
+            session: Synthetic data-session identifier used by the test fixture.
+
+        Returns:
+            The updated synthetic session inventory.
+        """
         return inventory.add("Rice", amount, "dry_goods", session_id=session)
 
     def save(self, meal=None, session="a"):
+        """Save a meal suggestion in the selected test session.
+
+        Args:
+            meal: Meal fixture to save; None uses a copy of the default recipe.
+            session: Synthetic data-session identifier used by the test fixture.
+
+        Returns:
+            The saved meal record with its unique ID and completion flag.
+        """
         return mp._save_meals({"meals": [meal or self.meal], "notes": ""}, session)["meals"][0]
 
     def make(self, meal=None, session="a"):
+        """Save and mark a meal made in the selected test session.
+
+        Args:
+            meal: Meal fixture to save; None uses a copy of the default recipe.
+            session: Synthetic data-session identifier used by the test fixture.
+
+        Returns:
+            The completed meal record.
+        """
         suggestion = self.save(meal, session)
         return mp.mark_meal_made(suggestion["meal_id"], session_id=session)["meal"]
 
     def test_only_one_requested_type_and_single_saved_suggestion(self):
+        """Verify that only one requested type and single saved suggestion."""
         self.stock()
         with patch.object(mp, "_request_meals", return_value=self.response) as request:
             first = mp.generate_meal_suggestions("Lunch", session_id="a")
@@ -600,6 +760,7 @@ class TestMealPlanner(unittest.TestCase):
         self.assertEqual(list(mp._session_dir("a").glob("meal_suggestions*.json")), [mp.suggestion_path("a")])
 
     def test_empty_inventory_never_calls_ai(self):
+        """Verify that empty inventory never calls ai."""
         with patch.object(mp, "_request_meals") as request:
             with self.assertRaisesRegex(mp.InsufficientInventoryError, "empty"):
                 mp.generate_meal_suggestions("Lunch", session_id="a")
@@ -607,6 +768,7 @@ class TestMealPlanner(unittest.TestCase):
         self.assertFalse(mp.suggestion_path("a").exists())
 
     def test_ai_can_report_insufficient_inventory(self):
+        """Verify that ai can report insufficient inventory."""
         self.stock()
         with patch.object(mp, "_request_meals", return_value={"meals": [], "notes": "No suitable recipe."}):
             with self.assertRaises(mp.InsufficientInventoryError):
@@ -614,6 +776,7 @@ class TestMealPlanner(unittest.TestCase):
         self.assertFalse(mp.suggestion_path("a").exists())
 
     def test_rejects_wrong_type_and_multiple_meals(self):
+        """Verify that rejects wrong type and multiple meals."""
         self.stock()
         for response in (self.response, {"meals": [self.meal, self.meal], "notes": ""}):
             with patch.object(mp, "_request_meals", return_value=response):
@@ -622,11 +785,13 @@ class TestMealPlanner(unittest.TestCase):
         self.assertFalse(mp.suggestion_path("a").exists())
 
     def test_invalid_type_and_session(self):
+        """Verify that invalid type and session."""
         for kind, session in (("Brunch", "a"), ("Lunch", "")):
             with self.assertRaises(ValueError):
                 mp.generate_meal_suggestions(kind, session_id=session)
 
     def test_missing_excess_and_repeated_ingredients_are_rejected(self):
+        """Verify that missing excess and repeated ingredients are rejected."""
         self.stock(100)
         for ingredients in (
             [{"name": "Chicken", "quantity_g": 10}],
@@ -639,6 +804,7 @@ class TestMealPlanner(unittest.TestCase):
         self.assertFalse(mp.suggestion_path("a").exists())
 
     def test_daily_history_appends_and_undo_restores_fully_used_item(self):
+        """Verify that daily history appends and undo restores fully used item."""
         self.stock(200)
         first = self.make()
         second = self.make()
@@ -654,6 +820,7 @@ class TestMealPlanner(unittest.TestCase):
         self.assertEqual(inventory.get_inventory(session_id="a")[0]["quantity_g"], 100)
 
     def test_duplicate_make_and_reload_and_remake_after_undo(self):
+        """Verify that duplicate make and reload and remake after undo."""
         self.stock(200)
         meal = self.make()
         self.assertTrue(mp.load_meal_suggestion("a")["meals"][0]["made"])
@@ -666,6 +833,7 @@ class TestMealPlanner(unittest.TestCase):
         self.assertEqual(inventory.get_inventory(session_id="a")[0]["quantity_g"], 100)
 
     def test_stock_is_rechecked_at_completion(self):
+        """Verify that stock is rechecked at completion."""
         self.stock(200)
         meal = self.save()
         inventory.remove("Rice", 150, session_id="a")
@@ -675,9 +843,18 @@ class TestMealPlanner(unittest.TestCase):
         self.assertEqual(inventory.get_inventory(session_id="a")[0]["quantity_g"], 50)
 
     def test_concurrent_make_and_undo_only_change_inventory_once(self):
+        """Verify that concurrent make and undo only change inventory once."""
         self.stock(200)
         meal = self.save()
         def attempt(action):
+            """Run a concurrent meal action, tolerating a duplicate-action rejection.
+
+            Args:
+                action: Inventory-changing callable exercised by the concurrency test.
+
+            Returns:
+                True if the action succeeds, or False if it raises ValueError.
+            """
             try:
                 action(meal["meal_id"], session_id="a")
                 return True
@@ -693,12 +870,14 @@ class TestMealPlanner(unittest.TestCase):
         self.assertEqual(inventory.get_inventory(session_id="a")[0]["quantity_g"], 200)
 
     def test_undo_restores_actual_deduction_after_inventory_rounding(self):
+        """Verify that undo restores actual deduction after inventory rounding."""
         self.stock(10)
         meal = self.make({**self.meal, "ingredients": [{"name": "Rice", "quantity_g": 0.1234}]})
         mp.unmark_meal_made(meal["meal_id"], session_id="a")
         self.assertEqual(inventory.get_inventory(session_id="a")[0]["quantity_g"], 10)
 
     def test_preferences_changes_preserve_made_meals(self):
+        """Verify that preferences changes preserve made meals."""
         from nutrispoke.backend import grocery_planner
         self.stock()
         self.make()
@@ -708,6 +887,7 @@ class TestMealPlanner(unittest.TestCase):
         self.assertFalse(mp.suggestion_path("a").exists())
 
     def test_day_rollover_and_session_isolation(self):
+        """Verify that day rollover and session isolation."""
         self.stock(300)
         with patch.object(mp, "datetime") as clock:
             clock.strptime = datetime.strptime
@@ -725,6 +905,7 @@ class TestMealPlanner(unittest.TestCase):
         self.assertEqual(inventory.get_inventory(session_id="a")[0]["quantity_g"], 200)
 
     def test_failed_history_write_rolls_back_inventory(self):
+        """Verify that failed history write rolls back inventory."""
         self.stock(200)
         suggestion = self.save()
         with patch.object(mp, "_save_json", side_effect=OSError("Disk unavailable")):
@@ -739,6 +920,7 @@ class TestMealPlanner(unittest.TestCase):
         self.assertEqual(len(mp.get_made_meals("a")), 1)
 
     def test_today_totals_change_on_make_and_undo(self):
+        """Verify that today totals change on make and undo."""
         from nutrispoke.states.intake import _made_macro_intake
         self.stock()
         self.save()
@@ -749,6 +931,7 @@ class TestMealPlanner(unittest.TestCase):
         self.assertEqual(_made_macro_intake("a")["calories"], 0)
 
     def test_validation_rejects_bad_quantities_and_nutrition(self):
+        """Verify that validation rejects bad quantities and nutrition."""
         for amount in (-1, 0, True, float("nan"), float("inf")):
             invalid = copy.deepcopy(self.response)
             invalid["meals"][0]["ingredients"][0]["quantity_g"] = amount
@@ -763,6 +946,13 @@ class TestMealPlanner(unittest.TestCase):
     @patch.object(mp.genai, "Client")
     @patch.object(mp, "dotenv_values", return_value={"GEMINI_API_KEY": "test", "GEMINI_MODEL": "test"})
     def test_request_accepts_empty_response_for_inventory_warning(self, settings, mock_client):
+        """Verify that request accepts empty response for inventory warning.
+
+        Args:
+            settings: Mocked environment-file reader supplied by the patch
+                decorator.
+            mock_client: Mocked client dependency supplied by the patch decorator.
+        """
         response = MagicMock()
         response.candidates = [MagicMock(finish_reason=types.FinishReason.STOP)]
         response.text = '{"meals": [], "notes": "Not enough food"}'

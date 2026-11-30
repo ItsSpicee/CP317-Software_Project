@@ -1,4 +1,25 @@
-"""Reflex entry point: app configuration and route registration."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      nutrispoke.py
+Purpose:     Reflex entry point: app configuration and route registration.
+
+Description:
+    Supports application initialization and the responsibilities described
+    above.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import reflex as rx
 

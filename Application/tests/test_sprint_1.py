@@ -1,4 +1,25 @@
-"""Sprint 1 tests for onboarding, preferences, nutrition targets, and routes."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      test_sprint_1.py
+Purpose:     Sprint 1 tests for onboarding, preferences, nutrition targets, and
+             routes.
+
+Description:
+    Exercises the sprint features using the test cases defined in this module.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import json
 import sys
@@ -27,11 +48,34 @@ MALE_PROFILE = {
 
 
 def mifflin(weight, height, age, sex):
+    """Calculate the reference Mifflin-St Jeor value for a test profile.
+
+    Args:
+        weight: Body weight in kilograms.
+        height: Height in centimetres.
+        age: Age in years.
+        sex: Sex key used to choose the Mifflin-St Jeor adjustment.
+
+    Returns:
+        Reference basal energy expenditure in kilocalories per day.
+    """
     adjustment = {"male": 5, "female": -161}.get(sex, -78)
     return (10 * weight) + (6.25 * height) - (5 * age) + adjustment
 
 
 def maintenance(weight, height, age, sex, activity):
+    """Calculate reference maintenance calories using an activity factor.
+
+    Args:
+        weight: Body weight in kilograms.
+        height: Height in centimetres.
+        age: Age in years.
+        sex: Sex key used to choose the Mifflin-St Jeor adjustment.
+        activity: Activity-level key used to select the energy multiplier.
+
+    Returns:
+        Reference maintenance energy in kilocalories per day.
+    """
     factors = {
         "none": 1.2,
         "low": 1.375,
@@ -43,6 +87,15 @@ def maintenance(weight, height, age, sex, activity):
 
 
 def baseline_macros(calories, weight):
+    """Calculate reference baseline macro targets for assertions.
+
+    Args:
+        calories: Daily energy target in kilocalories.
+        weight: Body weight in kilograms.
+
+    Returns:
+        Protein, carbohydrate, and fat targets in grams.
+    """
     protein = min(weight * 1.0, calories * 0.25 / 4)
     fat = calories * 0.30 / 9
     carbs = max(0.0, (calories - protein * 4 - fat * 9) / 4)
@@ -50,6 +103,17 @@ def baseline_macros(calories, weight):
 
 
 def shift_toward_protein(macros, calories, share=0.05, cap=0.40):
+    """Calculate the expected protein-share shift independently of the backend.
+
+    Args:
+        macros: Protein, carbohydrate, and fat amounts in grams.
+        calories: Daily energy target in kilocalories.
+        share: Fraction of total calories to transfer toward protein.
+        cap: Maximum fraction of calories allocated to protein.
+
+    Returns:
+        Macro gram amounts after the reference energy redistribution.
+    """
     kcal = {"protein": 4.0, "carbs": 4.0, "fat": 9.0}
     energy = {name: macros[name] * kcal[name] for name in macros}
     other = calories - energy["protein"]
@@ -65,6 +129,7 @@ def shift_toward_protein(macros, calories, share=0.05, cap=0.40):
 
 class TempDataCase(unittest.TestCase):
     def setUp(self):
+        """Create isolated user-data storage and redirect backend modules to it."""
         self.tmp = tempfile.TemporaryDirectory()
         self.folder = Path(self.tmp.name)
         self._original = []
@@ -73,24 +138,51 @@ class TempDataCase(unittest.TestCase):
             module.USER_DATA_FOLDER = self.folder
 
     def tearDown(self):
+        """Restore backend data paths and clean up temporary test storage."""
         for module, original in self._original:
             module.USER_DATA_FOLDER = original
         self.tmp.cleanup()
 
     def write_profile(self, data):
+        """Write the supplied profile to the isolated user-data fixture.
+
+        Args:
+            data: Data mapping to validate, read, or serialize.
+        """
         (self.folder / "user_data.json").write_text(json.dumps(data), encoding="utf-8")
 
     def write_personalization(self, data):
+        """Write the supplied preferences to the isolated user-data fixture.
+
+        Args:
+            data: Data mapping to validate, read, or serialize.
+        """
         (self.folder / "user_personalization_data.json").write_text(
             json.dumps(data), encoding="utf-8"
         )
 
     def read_json(self, name):
+        """Read a saved JSON fixture from the isolated test directory.
+
+        Args:
+            name: Fixture filename relative to the isolated test-data directory.
+
+        Returns:
+            The decoded fixture value.
+        """
         return json.loads((self.folder / name).read_text(encoding="utf-8"))
 
 
 class TestOnboardingBackend(TempDataCase):
     def submit(self, form):
+        """Invoke the form handler using an isolated test state.
+
+        Args:
+            form: Form fields supplied to the handler under test.
+
+        Returns:
+            The resulting test state and the handler's next event or redirect.
+        """
         state = SimpleNamespace(
             sex="",
             activity_level="Low",
@@ -109,6 +201,7 @@ class TestOnboardingBackend(TempDataCase):
         return state, result
 
     def test_metric_profile_is_saved(self):
+        """Verify that metric profile is saved."""
         self.submit(
             {
                 "sex": "Male",
@@ -130,6 +223,7 @@ class TestOnboardingBackend(TempDataCase):
         self.assertNotIn("weight_unit", saved)
 
     def test_imperial_values_convert_to_metric(self):
+        """Verify that imperial values convert to metric."""
         self.submit(
             {
                 "sex": "Female",
@@ -146,6 +240,7 @@ class TestOnboardingBackend(TempDataCase):
         self.assertAlmostEqual(saved["weight"], 150 * 0.45359237)
 
     def test_out_of_range_measurements_are_rejected(self):
+        """Verify that out of range measurements are rejected."""
         state, result = self.submit(
             {
                 "sex": "Male",
@@ -164,6 +259,7 @@ class TestOnboardingBackend(TempDataCase):
         self.assertFalse((self.folder / "user_data.json").exists())
 
     def test_boundary_measurements_are_kept(self):
+        """Verify that boundary measurements are kept."""
         self.submit(
             {
                 "sex": "Female",
@@ -181,6 +277,7 @@ class TestOnboardingBackend(TempDataCase):
         self.assertAlmostEqual(saved["age"], 120.0)
 
     def test_blank_submission_does_not_crash(self):
+        """Verify that blank submission does not crash."""
         state, result = self.submit({})
         saved = self.read_json("user_data.json")
         self.assertEqual(saved["height"], "")
@@ -190,6 +287,7 @@ class TestOnboardingBackend(TempDataCase):
         self.assertIsNotNone(result)
 
     def test_non_numeric_measurements_are_rejected(self):
+        """Verify that non numeric measurements are rejected."""
         state, result = self.submit(
             {
                 "sex": "Female",
@@ -208,6 +306,7 @@ class TestOnboardingBackend(TempDataCase):
         self.assertFalse((self.folder / "user_data.json").exists())
 
     def test_one_invalid_measurement_blocks_save(self):
+        """Verify that one invalid measurement blocks save."""
         state, result = self.submit(
             {
                 "sex": "Female",
@@ -225,6 +324,7 @@ class TestOnboardingBackend(TempDataCase):
         self.assertFalse((self.folder / "user_data.json").exists())
 
     def test_switching_height_unit_converts_the_displayed_value(self):
+        """Verify that switching height unit converts the displayed value."""
         state = SimpleNamespace(height="172", height_unit="cm", height_error="stale")
         onboarding.ProfileState.set_height_unit.fn(state, "in")
         self.assertEqual(state.height_unit, "in")
@@ -236,6 +336,7 @@ class TestOnboardingBackend(TempDataCase):
         self.assertAlmostEqual(float(state.height), 172.0, places=1)
 
     def test_imperial_height_below_metric_range_is_rejected(self):
+        """Verify that imperial height below metric range is rejected."""
         state, result = self.submit(
             {
                 "sex": "Female",
@@ -254,6 +355,7 @@ class TestOnboardingBackend(TempDataCase):
         self.assertFalse((self.folder / "user_data.json").exists())
 
     def test_imperial_weight_above_metric_range_is_rejected(self):
+        """Verify that imperial weight above metric range is rejected."""
         state, result = self.submit(
             {
                 "sex": "Male",
@@ -272,6 +374,7 @@ class TestOnboardingBackend(TempDataCase):
         self.assertFalse((self.folder / "user_data.json").exists())
 
     def test_missing_height_does_not_clear_valid_weight_or_age(self):
+        """Verify that missing height does not clear valid weight or age."""
         self.submit(
             {
                 "sex": "Male",
@@ -291,6 +394,19 @@ class TestOnboardingBackend(TempDataCase):
 
 class TestPersonalizationBackend(TempDataCase):
     def submit(self, form, fiber=30.0, allergies=None, diets=None, muscle_gain=False):
+        """Invoke the form handler using an isolated test state.
+
+        Args:
+            form: Form fields supplied to the handler under test.
+            fiber: Daily fiber preference in grams.
+            allergies: Food-allergy selections supplied to the preference fixture.
+            diets: Dietary-pattern selections supplied to the preference fixture.
+            muscle_gain: Whether the preference fixture enables the protein-share
+                shift.
+
+        Returns:
+            The resulting test state and the handler's next event or redirect.
+        """
         bag = personalize.PreferencesState(_reflex_internal_init=True)
         bag.fiber = fiber
         bag.allergies = list(allergies or [])
@@ -299,6 +415,7 @@ class TestPersonalizationBackend(TempDataCase):
         return personalize.PreferencesState.submit.fn(bag, dict(form))
 
     def test_choices_are_saved(self):
+        """Verify that choices are saved."""
         self.submit(
             {
                 "calories": "2200",
@@ -318,6 +435,7 @@ class TestPersonalizationBackend(TempDataCase):
         self.assertAlmostEqual(saved["fiber"], 35.0)
 
     def test_calorie_bounds(self):
+        """Verify that calorie bounds."""
         self.submit({"calories": "0", "current_goal": "Maintenance"})
         self.assertAlmostEqual(self.read_json("user_personalization_data.json")["calories"], 0.0)
 
@@ -341,6 +459,7 @@ class TestPersonalizationBackend(TempDataCase):
         self.assertEqual(self.read_json("user_personalization_data.json")["calories"], "")
 
     def test_fiber_is_clamped_before_save(self):
+        """Verify that fiber is clamped before save."""
         self.submit({"calories": ""}, fiber=150)
         self.assertAlmostEqual(self.read_json("user_personalization_data.json")["fiber"], 100.0)
 
@@ -348,6 +467,7 @@ class TestPersonalizationBackend(TempDataCase):
         self.assertAlmostEqual(self.read_json("user_personalization_data.json")["fiber"], 0.0)
 
     def test_negative_calories_are_rejected_without_saving(self):
+        """Verify that negative calories are rejected without saving."""
         state = personalize.PreferencesState(_reflex_internal_init=True)
         personalize.PreferencesState.submit.fn(
             state,
@@ -357,6 +477,7 @@ class TestPersonalizationBackend(TempDataCase):
         self.assertFalse((self.folder / "user_personalization_data.json").exists())
 
     def test_allergy_and_diet_options_are_defined(self):
+        """Verify that allergy and diet options are defined."""
         self.assertIn("Peanuts", personalize.FOOD_ALLERGIES)
         self.assertIn("Milk", personalize.FOOD_ALLERGIES)
         self.assertIn("Vegetarian", personalize.DIETS)
@@ -365,6 +486,7 @@ class TestPersonalizationBackend(TempDataCase):
         self.assertEqual(personalize.GOALS, ["Maintenance", "Weight Gain", "Weight Loss"])
 
     def test_invalid_goal_option_is_rejected(self):
+        """Verify that invalid goal option is rejected."""
         state = personalize.PreferencesState(_reflex_internal_init=True)
         personalize.PreferencesState.submit.fn(
             state,
@@ -374,6 +496,7 @@ class TestPersonalizationBackend(TempDataCase):
         self.assertFalse((self.folder / "user_personalization_data.json").exists())
 
     def test_saved_fiber_is_loaded(self):
+        """Verify that saved fiber is loaded."""
         self.write_personalization({"fiber": 45, "muscle_gain": True})
         state = SimpleNamespace(fiber=30.0)
         personalize.PreferencesState.load_saved_preferences.fn(state)
@@ -384,6 +507,7 @@ class TestPersonalizationBackend(TempDataCase):
 
 class TestNutritionTargets(TempDataCase):
     def test_activity_factors_and_sex_adjustment(self):
+        """Verify that activity factors and sex adjustment."""
         expected = {
             "none": 2100.0,
             "low": 2406.25,
@@ -424,6 +548,7 @@ class TestNutritionTargets(TempDataCase):
         self.assertAlmostEqual(nutrition.calculate_targets(), 2292.125, places=5)
 
     def test_invalid_activity_level_uses_default(self):
+        """Verify that invalid activity level uses default."""
         profile = {
             "sex": "Female",
             "weight": 65,
@@ -437,6 +562,7 @@ class TestNutritionTargets(TempDataCase):
         self.assertAlmostEqual(result, nutrition.calculate_targets())
 
     def test_zero_weight_uses_sex_specific_default(self):
+        """Verify that zero weight uses sex specific default."""
         profile = {
             "sex": "Male",
             "weight": 0,
@@ -451,6 +577,7 @@ class TestNutritionTargets(TempDataCase):
         self.assertAlmostEqual(result, nutrition.calculate_targets())
 
     def test_missing_or_invalid_profile_uses_documented_defaults(self):
+        """Verify that missing or invalid profile uses documented defaults."""
         self.assertAlmostEqual(nutrition.AVERAGE_WEIGHT_KG["male"], 199.0 * 0.45359237, places=6)
         self.assertAlmostEqual(nutrition.AVERAGE_HEIGHT_CM["male"], 68.9 * 2.54, places=6)
         self.assertAlmostEqual(nutrition.AVERAGE_WEIGHT_KG["female"], 171.8 * 0.45359237, places=6)
@@ -495,6 +622,7 @@ class TestNutritionTargets(TempDataCase):
         self.assertAlmostEqual(nutrition.calculate_targets(), 3325.0, places=6)
 
     def test_baseline_macros_and_zero_calorie_target(self):
+        """Verify that baseline macros and zero calorie target."""
         self.write_profile(MALE_PROFILE)
         calories = 2712.5
         expected = baseline_macros(calories, 75)
@@ -514,6 +642,7 @@ class TestNutritionTargets(TempDataCase):
         self.assertEqual(zero["fat"], 0)
 
     def test_goals_and_manual_calorie_override(self):
+        """Verify that goals and manual calorie override."""
         self.write_profile(MALE_PROFILE)
         estimated = 2712.5
         base = baseline_macros(estimated, 75)
@@ -581,6 +710,7 @@ class TestNutritionTargets(TempDataCase):
         self.assertIn("muscle gain", values["goal_description"].lower())
 
     def test_invalid_saved_targets_fall_back(self):
+        """Verify that invalid saved targets fall back."""
         self.write_profile(MALE_PROFILE)
         self.write_personalization(
             {"calories": "nope", "current_goal": "Weight Loss", "muscle_gain": False, "fiber": 250}
@@ -602,6 +732,7 @@ class TestNutritionTargets(TempDataCase):
 
 class TestRoutesWired(unittest.TestCase):
     def test_backend_pages_are_registered(self):
+        """Verify that backend pages are registered."""
         from nutrispoke.nutrispoke import app
         from nutrispoke.states.targets import TargetState
 

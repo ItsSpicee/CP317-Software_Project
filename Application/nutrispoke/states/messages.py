@@ -1,5 +1,25 @@
-"""Shared presentation of planner availability errors."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
 
+Module:      messages.py
+Purpose:     Shared presentation of planner availability errors.
+
+Description:
+    Provides application state and event handling for the responsibilities
+    described above.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 MODEL_UNAVAILABLE_TITLE = "Model temporarily unavailable"
 
@@ -11,6 +31,14 @@ MODEL_UNAVAILABLE_BODY = (
 
 
 def _is_model_unavailable(message: str) -> bool:
+    """Detect service-capacity or availability errors in a message.
+
+    Args:
+        message: Error text to inspect or display.
+
+    Returns:
+        True if the text indicates a temporarily unavailable model.
+    """
     lower = message.lower()
     return any(
         token in lower

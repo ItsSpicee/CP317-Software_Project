@@ -1,4 +1,24 @@
-"""Formatted target values shared by the overview and target state."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      target_summary.py
+Purpose:     Formatted target values shared by the overview and target state.
+
+Description:
+    Provides backend support for the responsibilities described above.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import math
 
@@ -6,6 +26,15 @@ from . import get_targets as nutrition
 
 
 def _energy_shares(macros: dict[str, float]) -> dict[str, int]:
+    """Convert macro grams to whole-number calorie percentages.
+
+    Args:
+        macros: Protein, carbohydrate, and fat amounts in grams.
+
+    Returns:
+        Protein, carbohydrate, and fat percentages summing to 100, or all
+        zeros.
+    """
     energy = {
         "protein": max(float(macros["protein"]), 0.0) * 4,
         "carbs": max(float(macros["carbs"]), 0.0) * 4,
@@ -23,6 +52,15 @@ def _energy_shares(macros: dict[str, float]) -> dict[str, int]:
 
 
 def _profile_line(user_data: dict) -> str:
+    """Format available sex, age, and activity details for display.
+
+    Args:
+        user_data: Profile values with weight in kilograms, height in
+            centimetres, and age in years; None loads the saved profile.
+
+    Returns:
+        A profile summary separated by middle dots.
+    """
     parts: list[str] = []
     sex = str(user_data.get("sex", "")).strip()
     if sex:
@@ -40,6 +78,15 @@ def _profile_line(user_data: dict) -> str:
 
 
 def _detail_line(personalization: dict) -> str:
+    """Format the calorie goal and optional muscle-gain preference.
+
+    Args:
+        personalization: Goal, calorie, fiber, and dietary preferences; None
+            loads saved preferences.
+
+    Returns:
+        A goal summary separated by middle dots.
+    """
     parts: list[str] = []
     goal = str(personalization.get("current_goal", "Maintenance")).strip()
     if goal:
@@ -51,10 +98,14 @@ def _detail_line(personalization: dict) -> str:
 
 
 def _get_target_values() -> dict[str, str | float]:
-    """Shared target snapshot for the Targets page and Overview.
+    """Load daily targets and build shared target-page display values.
 
     Missing or skipped setup fields use the nutrition module's defaults;
     numeric targets remain unrounded for intake and remaining calculations.
+
+    Returns:
+        Unrounded targets, formatted energy shares, and profile and goal
+        descriptions.
     """
     user_data = nutrition._load_json(nutrition.USER_DATA_FOLDER / "user_data.json")
     personalization = nutrition._load_json(

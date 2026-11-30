@@ -1,11 +1,29 @@
-"""Adaptive Gemini grocery suggestions and purchase recording.
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
 
-Suggestions count the session's current inventory toward the weekly targets,
-so the list only covers what still needs to be bought. Recording a purchase
-adds the "to buy" items to the shared inventory used by Inventory and Meals.
+Module:      grocery_planner.py
+Purpose:     Adaptive Gemini grocery suggestions and purchase recording.
 
-Nutrition values and dietary suitability are AI estimates in this prototype;
-they are not checked against a food database.
+Description:
+    Suggestions count the session's current inventory toward the weekly
+    targets, so the list only covers what still needs to be bought. Recording a
+    purchase adds the "to buy" items to the shared inventory used by Inventory
+    and Meals.
+
+    Nutrition values and dietary suitability are AI estimates in this
+    prototype; they are not checked against a food database.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
 """
 
 import json
@@ -131,7 +149,19 @@ target gaps in notes.
 
 
 def _read_json(path: Path) -> dict:
-    """Do not silently discard unreadable saved restrictions."""
+    """Read a saved JSON object without discarding invalid data.
+
+    Args:
+        path: Filesystem path of the JSON file or history record.
+
+    Returns:
+        The decoded JSON object.
+
+    Raises:
+        ValueError: If the file is not valid JSON or its top-level value is not
+            an object.
+        OSError: If the requested file cannot be read or saved.
+    """
     value = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(value, dict):
         raise ValueError(f"{path.name} must contain a JSON object.")
@@ -139,14 +169,29 @@ def _read_json(path: Path) -> dict:
 
 
 def _inventory_rows(session_id: str | None) -> list[dict]:
-    """Current inventory for the session; no session means no inventory."""
+    """Load inventory for a session, treating an absent session as empty.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        Inventory entries with names, gram quantities, and grocery categories.
+    """
     if not session_id:
         return []
     return inventory.get_inventory(session_id=session_id)
 
 
 def inventory_fingerprint(stock: list[dict]) -> list[list]:
-    """A JSON-friendly summary used to tell when inventory has changed."""
+    """Summarize inventory for comparison with a saved plan.
+
+    Args:
+        stock: Current inventory entries with names, gram quantities, and
+            categories.
+
+    Returns:
+        Sorted name, rounded gram quantity, and category triples.
+    """
     return sorted(
         [row["name"].casefold(), round(float(row["quantity_g"]), 2), row["grocery_type"]]
         for row in stock
@@ -154,6 +199,20 @@ def inventory_fingerprint(stock: list[dict]) -> list[list]:
 
 
 def _planning_context(stock: list[dict]) -> dict:
+    """Assemble weekly targets, dietary restrictions, and available stock.
+
+    Args:
+        stock: Current inventory entries with names, gram quantities, and
+            categories.
+
+    Returns:
+        Daily and weekly nutrition targets, restrictions, and current
+        inventory.
+
+    Raises:
+        ValueError: If saved restrictions are invalid or the daily calorie
+            target is not positive.
+    """
     profile = _read_json(USER_DATA_FOLDER / "user_data.json")
     preferences = _read_json(USER_DATA_FOLDER / "user_personalization_data.json")
     dietary_preferences = get_dietary_preferences(preferences)
@@ -175,6 +234,15 @@ def _planning_context(stock: list[dict]) -> dict:
 
 
 def _validate_item(item: dict) -> None:
+    """Validate a grocery item's identity, category, quantity, and nutrition.
+
+    Args:
+        item: Grocery or inventory entry to process.
+
+    Raises:
+        ValueError: If required fields, quantities, categories, or nutrient
+            values are invalid.
+    """
     if not isinstance(item, dict):
         raise ValueError("Each grocery item must be an object.")
     for field in ("name", "preparation"):
@@ -196,6 +264,16 @@ def _validate_item(item: dict) -> None:
 
 
 def _validate_suggestion(suggestion: dict) -> None:
+    """Validate grocery items, inventory use, and explanatory notes.
+
+    Args:
+        suggestion: Grocery plan containing purchase items, inventory use, and
+            notes.
+
+    Raises:
+        ValueError: If required fields, quantities, categories, or nutrient
+            values are invalid.
+    """
     if not isinstance(suggestion, dict) or not isinstance(suggestion.get("items"), list):
         raise ValueError("The suggestion must contain an items list.")
     used = suggestion.get("inventory_used", [])
@@ -210,6 +288,20 @@ def _validate_suggestion(suggestion: dict) -> None:
 
 
 def _request_suggestion(payload: dict, *, system_prompt: str) -> dict:
+    """Request and validate a grocery suggestion from Gemini.
+
+    Args:
+        payload: Data sent to the planner or saved as a user submission.
+        system_prompt: Instructions supplied to Gemini for the requested
+            planning operation.
+
+    Returns:
+        The decoded suggestion containing items, inventory use, and notes.
+
+    Raises:
+        ValueError: If planner inputs, Gemini configuration, or the returned
+            suggestion are invalid.
+    """
     settings = {**dotenv_values(ENV_FILE), **os.environ}
     api_key = (settings.get("GEMINI_API_KEY") or "").strip()
     if not api_key:
@@ -246,10 +338,18 @@ def _request_suggestion(payload: dict, *, system_prompt: str) -> dict:
 
 
 def _match_inventory_use(entries: list, stock: list[dict]) -> list[dict]:
-    """Keep only inventory use that matches real stock.
+    """Keep only proposed inventory use that matches available stock.
 
-    Unknown names are dropped. Quantities above what is on hand are capped,
-    and their nutrients are scaled down to match.
+    Unknown names are dropped. Quantities above what is on hand are capped, and
+    their nutrients are scaled down to match.
+
+    Args:
+        entries: Proposed inventory-use entries returned by the planner.
+        stock: Current inventory entries with names, gram quantities, and
+            categories.
+
+    Returns:
+        Matched inventory entries with capped quantities and scaled nutrients.
     """
     rows = {row["name"].casefold(): row for row in stock}
     left = {key: float(row["quantity_g"]) for key, row in rows.items()}
@@ -285,11 +385,31 @@ def _match_inventory_use(entries: list, stock: list[dict]) -> list[dict]:
 
 
 def _totals(rows: list[dict]) -> dict[str, float]:
+    """Sum each tracked nutrient across grocery rows.
+
+    Args:
+        rows: Records used to calculate totals or render the requested view.
+
+    Returns:
+        Totals in kilocalories for energy and grams for other nutrients.
+    """
     return {name: sum(row[name] for row in rows) for name in NUTRIENTS}
 
 
 def _session_dir(session_id: str | None) -> Path:
-    """Each browser session keeps its own grocery files so requests can overlap."""
+    """Resolve the grocery data directory and create session folders.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The session directory, or the shared data directory when no session is
+        given.
+
+    Raises:
+        ValueError: If a supplied session identifier contains no usable
+            characters.
+    """
     if not session_id:
         return USER_DATA_FOLDER
     safe = "".join(char for char in session_id if char.isalnum() or char in "-_")
@@ -301,20 +421,51 @@ def _session_dir(session_id: str | None) -> Path:
 
 
 def suggestion_path(session_id: str | None = None) -> Path:
+    """Resolve the saved weekly grocery suggestion path.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The weekly_suggestion.json path; session parents are created as needed.
+    """
     return _session_dir(session_id) / "weekly_suggestion.json"
 
 
 def inventory_path(session_id: str | None = None) -> Path:
-    """Legacy record of the last grocery plan added to inventory."""
+    """Resolve the legacy record of the last purchased grocery plan.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The weekly_grocery_inventory.json path.
+    """
     return _session_dir(session_id) / "weekly_grocery_inventory.json"
 
 
 def purchase_folder(session_id: str | None = None) -> Path:
-    """Dated purchase records belonging to this browser session."""
+    """Resolve the directory for dated grocery purchase records.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The session's purchases directory path.
+    """
     return _session_dir(session_id) / "purchases"
 
 
 def _save_json(path: Path, value: dict) -> None:
+    """Atomically replace a JSON file and clean up the temporary file.
+
+    Args:
+        path: Filesystem path of the JSON file or history record.
+        value: Value to validate, format, or assign.
+
+    Raises:
+        OSError: If the requested file cannot be read or saved.
+    """
     text = json.dumps(value, indent=4, ensure_ascii=False, allow_nan=False) + "\n"
     path.parent.mkdir(parents=True, exist_ok=True)
     # End in .json so the dev server does not reload and interrupt every browser.
@@ -327,6 +478,21 @@ def _save_json(path: Path, value: dict) -> None:
 
 
 def _save_suggestion(response: dict, stock: list[dict], session_id: str | None = None) -> dict:
+    """Calculate plan totals and save a validated grocery suggestion.
+
+    Args:
+        response: Decoded planner response to validate or save.
+        stock: Current inventory entries with names, gram quantities, and
+            categories.
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The saved plan with its ID, nutrition totals, and inventory snapshot.
+
+    Raises:
+        OSError: If required saved data cannot be read or the new records
+            cannot be written.
+    """
     items = response["items"]
     used = _match_inventory_use(response.get("inventory_used", []), stock)
     suggestion = {
@@ -345,7 +511,20 @@ def _save_suggestion(response: dict, stock: list[dict], session_id: str | None =
 
 
 def generate_weekly_plan(session_id: str | None = None) -> dict:
-    """Send targets, restrictions, and current inventory to Gemini and save the plan."""
+    """Generate and save a weekly grocery plan using current inventory.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The saved grocery plan with purchase items, inventory use, and totals.
+
+    Raises:
+        ValueError: If planner inputs, Gemini configuration, or the returned
+            suggestion are invalid.
+        OSError: If required saved data cannot be read or the new records
+            cannot be written.
+    """
     stock = _inventory_rows(session_id)
     response = _request_suggestion(
         _planning_context(stock), system_prompt=GENERATION_SYSTEM_PROMPT
@@ -354,7 +533,22 @@ def generate_weekly_plan(session_id: str | None = None) -> dict:
 
 
 def revise_weekly_plan(user_feedback: str, session_id: str | None = None) -> dict:
-    """Revise the saved plan using feedback and current inventory; overwrite on success."""
+    """Revise and replace a saved grocery plan using user feedback.
+
+    Args:
+        user_feedback: Nonempty instructions describing changes to the saved
+            grocery plan.
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The revised, saved grocery plan with a new plan ID.
+
+    Raises:
+        ValueError: If planner inputs, Gemini configuration, or the returned
+            suggestion are invalid.
+        OSError: If required saved data cannot be read or the new records
+            cannot be written.
+    """
     if not isinstance(user_feedback, str) or not user_feedback.strip():
         raise ValueError("Provide nonempty feedback to revise the grocery plan.")
     suggestion = _read_json(suggestion_path(session_id))
@@ -376,13 +570,32 @@ def revise_weekly_plan(user_feedback: str, session_id: str | None = None) -> dic
 
 
 def plan_matches_inventory(suggestion: dict, stock: list[dict]) -> bool:
-    """True when the plan was made from exactly this inventory."""
+    """Check whether a plan's stock snapshot matches current inventory.
+
+    Args:
+        suggestion: Grocery plan containing purchase items, inventory use, and
+            notes.
+        stock: Current inventory entries with names, gram quantities, and
+            categories.
+
+    Returns:
+        True if the saved fingerprint matches; otherwise, False.
+    """
     snapshot = suggestion.get("inventory_snapshot")
     return snapshot is not None and snapshot == inventory_fingerprint(stock)
 
 
 def is_purchased(suggestion: dict, session_id: str | None = None) -> bool:
-    """True when this exact plan has already been added to inventory."""
+    """Check saved records for a previous purchase of this exact plan.
+
+    Args:
+        suggestion: Grocery plan containing purchase items, inventory use, and
+            notes.
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        True if the plan ID appears in a legacy or dated purchase record.
+    """
     plan_id = suggestion.get("plan_id")
     if not plan_id:
         return False
@@ -393,7 +606,22 @@ def is_purchased(suggestion: dict, session_id: str | None = None) -> bool:
 
 
 def record_purchase(suggestion: dict, session_id: str | None = None) -> list[dict]:
-    """Add the plan's "to buy" items to inventory once, and return the new inventory."""
+    """Add a grocery plan to inventory once and save its purchase record.
+
+    Args:
+        suggestion: Grocery plan containing purchase items, inventory use, and
+            notes.
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        The updated session inventory after adding purchased items.
+
+    Raises:
+        OSError: If required saved data cannot be read or the new records
+            cannot be written.
+        ValueError: If the plan or session is invalid, there is nothing to buy,
+            or the plan was already purchased.
+    """
     _validate_suggestion(suggestion)
     if not session_id:
         raise ValueError("A browser session is required to record a purchase.")
@@ -427,7 +655,7 @@ def record_purchase(suggestion: dict, session_id: str | None = None) -> list[dic
 
 
 def invalidate_weekly_plan() -> None:
-    """Drop grocery and meal data after profile or preference changes."""
+    """Delete outdated planner files while preserving dated history."""
     for filename in ("weekly_suggestion.json", "weekly_grocery_inventory.json", "meal_suggestions.json", "selected_meals.json"):
         (USER_DATA_FOLDER / filename).unlink(missing_ok=True)
     sessions = USER_DATA_FOLDER / "sessions"
@@ -440,6 +668,14 @@ def invalidate_weekly_plan() -> None:
 
 
 def read_saved_suggestion(path: Path) -> dict | None:
+    """Load a usable grocery suggestion, treating invalid plans as absent.
+
+    Args:
+        path: Filesystem path of the JSON file or history record.
+
+    Returns:
+        The validated plan, or None when it cannot be read or used.
+    """
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):

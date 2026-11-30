@@ -1,4 +1,25 @@
-"""Daily nutrition targets, independent of Reflex and page formatting."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      get_targets.py
+Purpose:     Daily nutrition targets, independent of Reflex and page
+             formatting.
+
+Description:
+    Provides backend support for the responsibilities described above.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import json
 import math
@@ -30,6 +51,15 @@ MAX_CALORIES = 10_000
 
 
 def _load_json(path: Path) -> dict:
+    """Read a JSON object, falling back to an empty dictionary.
+
+    Args:
+        path: Filesystem path of the JSON file or history record.
+
+    Returns:
+        The saved object, or an empty dictionary if reading or validation
+        fails.
+    """
     try:
         with open(path, "r", encoding="utf-8") as f:
             value = json.load(f)
@@ -39,6 +69,19 @@ def _load_json(path: Path) -> dict:
 
 
 def _bounded_number(data: dict, field: str, default: float, minimum: float, maximum: float) -> float:
+    """Read a finite numeric field within the inclusive bounds.
+
+    Args:
+        data: Data mapping to validate, read, or serialize.
+        field: Name of the numeric field to read.
+        default: Fallback value when the requested data is unavailable or
+            invalid.
+        minimum: Inclusive lower bound for the numeric value.
+        maximum: Inclusive upper bound for the numeric value.
+
+    Returns:
+        The field value, or the default when conversion or bounds checks fail.
+    """
     try:
         value = float(data.get(field, ""))
     except (TypeError, ValueError):
@@ -50,7 +93,15 @@ def _bounded_number(data: dict, field: str, default: float, minimum: float, maxi
 
 #uses Mifflin-St Jeor Equation
 def calculate_targets(user_data: dict | None = None) -> float:
-    """Estimate maintenance calories from a profile or the saved profile."""
+    """Estimate daily maintenance energy using Mifflin-St Jeor.
+
+    Args:
+        user_data: Profile values with weight in kilograms, height in
+            centimetres, and age in years; None loads the saved profile.
+
+    Returns:
+        Estimated maintenance energy in kilocalories per day.
+    """
     if user_data is None:
         user_data = _load_json(USER_DATA_FOLDER / "user_data.json")
 
@@ -97,6 +148,14 @@ def calculate_macro_targets(calories: float, user_data: dict | None = None) -> d
     supplies at most 25% of calories. Fat supplies 30% of calories and carbs
     use the remainder. The optional Muscle Gain preference is applied later,
     independently of the calorie goal.
+
+    Args:
+        calories: Daily energy target in kilocalories.
+        user_data: Profile values with weight in kilograms, height in
+            centimetres, and age in years; None loads the saved profile.
+
+    Returns:
+        Daily protein, carbohydrate, and fat targets in grams.
     """
     if user_data is None:
         user_data = _load_json(USER_DATA_FOLDER / "user_data.json")
@@ -113,7 +172,17 @@ def calculate_macro_targets(calories: float, user_data: dict | None = None) -> d
 
 
 def _increase_protein_share(macros: dict[str, float], calories: float, share: float = 0.05) -> dict[str, float]:
-    """Move a small share of calories from carbs and fat to protein."""
+    """Move a share of calories from carbohydrates and fat to protein.
+
+    Args:
+        macros: Protein, carbohydrate, and fat amounts in grams.
+        calories: Daily energy target in kilocalories.
+        share: Fraction of total calories to transfer toward protein.
+
+    Returns:
+        Macro grams after redistribution, or the original mapping if no shift
+        applies.
+    """
     if calories <= 0:
         return macros
 
@@ -132,6 +201,15 @@ def _increase_protein_share(macros: dict[str, float], calories: float, share: fl
 
 
 def _scale_macros(macros: dict[str, float], scale: float) -> dict[str, float]:
+    """Multiply each macro target by a common factor.
+
+    Args:
+        macros: Protein, carbohydrate, and fat amounts in grams.
+        scale: Multiplier applied to each macro amount.
+
+    Returns:
+        A new mapping of macro names to scaled gram amounts.
+    """
     return {name: grams * scale for name, grams in macros.items()}
 
 
@@ -139,10 +217,19 @@ def get_targets(
     user_data: dict | None = None,
     personalization: dict | None = None,
 ) -> dict[str, float | bool | str]:
-    """Return unrounded daily targets and the applied goal description.
+    """Calculate daily nutrition targets and the applied goal description.
 
     Supply dictionaries to calculate from an in-memory snapshot. Omitted
     arguments are loaded from their existing files in User Data.
+
+    Args:
+        user_data: Profile values with weight in kilograms, height in
+            centimetres, and age in years; None loads the saved profile.
+        personalization: Goal, calorie, fiber, and dietary preferences; None
+            loads saved preferences.
+
+    Returns:
+        Unrounded calorie and macro targets, fiber grams, and goal metadata.
     """
     if user_data is None:
         user_data = _load_json(USER_DATA_FOLDER / "user_data.json")

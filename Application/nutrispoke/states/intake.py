@@ -1,4 +1,25 @@
-"""Overview nutrition totals and the shared daily ring state."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      intake.py
+Purpose:     Overview nutrition totals and the shared daily ring state.
+
+Description:
+    Provides application state and event handling for the responsibilities
+    described above.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import json
 import math
@@ -14,14 +35,30 @@ MACRO_KEYS = ("protein", "carbs", "fat", "fiber", "calories")
 
 
 def _ring_progress(intake: float, goal: float) -> str:
-    """0-1 fill ratio for SVG rings; caps visually at 100%."""
+    """Format an intake-to-goal fill ratio capped visually at 100%.
+
+    Args:
+        intake: Consumed nutrient amount used for the comparison.
+        goal: Target amount in the same units as intake.
+
+    Returns:
+        The ratio as a string, or zero when the goal is not positive.
+    """
     if goal <= 0:
         return "0"
     return f"{min(1.0, intake / goal):.4f}"
 
 
 def _made_macro_intake(session_id: str) -> dict[str, float]:
-    """Sum nutrition from meals made today; missing history means zero."""
+    """Sum today's completed-meal nutrients, tolerating unreadable history.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        Energy in kilocalories and other nutrient totals in grams; absent data
+        is zero.
+    """
     totals = {key: 0.0 for key in MACRO_KEYS}
     try:
         data = {"meals": planner.get_made_meals(session_id)}
@@ -66,7 +103,14 @@ class IntakeDisplayMixin(rx.State, mixin=True):
     fiber_left: str = "0 g left"
 
     def _apply_intake(self, values: dict, intake: dict):
-        """Share the overview's rings with the detailed daily tracker."""
+        """Update intake labels, remaining amounts, and progress-ring fills.
+
+        Args:
+            values: Daily nutrition targets with calories in kcal and other
+                nutrients in grams.
+            intake: Consumed energy in kcal and protein, carbohydrate, fat, and
+                fiber grams.
+        """
 
         calorie_goal = max(0.0, float(values["calories"]))
         protein_goal = max(0.0, float(values["protein"]))
@@ -103,6 +147,7 @@ class MacroIntakeState(IntakeDisplayMixin, rx.State):
     @rx.event
     def load_intake(self):
         # Use the Targets page's loader, including defaults for skipped setup.
+        """Load daily targets and today's completed-meal totals into display state."""
         values = _get_target_values()
         intake = _made_macro_intake(data_session(self.rx_router_session.client_token or ""))
 

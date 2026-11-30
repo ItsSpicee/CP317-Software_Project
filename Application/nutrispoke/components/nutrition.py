@@ -1,9 +1,39 @@
-"""Reusable nutrition charts, labels, and summaries."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      nutrition.py
+Purpose:     Reusable nutrition charts, labels, and summaries.
+
+Description:
+    Provides shared interface components for use across the website.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import reflex as rx
 
 
 def energy_bar(protein, carbs, fat) -> rx.Component:
+    """Build a stacked bar showing macro shares of daily energy.
+
+    Args:
+        protein: CSS percentage width for the protein segment.
+        carbs: CSS percentage width for the carbohydrate segment.
+        fat: CSS percentage width for the fat segment.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.div(
         rx.el.div(class_name="ns-seg ns-p", style={"width": protein}),
         rx.el.div(class_name="ns-seg ns-c", style={"width": carbs}),
@@ -15,6 +45,17 @@ def energy_bar(protein, carbs, fat) -> rx.Component:
 
 
 def macro_line(name, value, note, swatch: str) -> rx.Component:
+    """Build a nutrient summary row with a color swatch and note.
+
+    Args:
+        name: Name displayed or matched by this operation.
+        value: Value to validate, format, or assign.
+        note: Supporting text describing the nutrient amount.
+        swatch: CSS class identifying the nutrient color.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.div(
         rx.el.span(class_name=f"ns-swatch {swatch}"),
         rx.el.div(
@@ -28,7 +69,14 @@ def macro_line(name, value, note, swatch: str) -> rx.Component:
 
 
 def illustration(state) -> rx.Component:
-    """Live daily targets card from the user's profile (not a hardcoded sample)."""
+    """Build a daily-target preview using live profile-derived values.
+
+    Args:
+        state: Reflex state exposing the target or intake display values.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.aside(
         rx.el.div(
             rx.el.p("Your targets", class_name="ns-preview-kicker"),
@@ -51,7 +99,7 @@ def illustration(state) -> rx.Component:
 
 
 def macro_donut() -> rx.Component:
-    """Example calorie-share donut: protein 26%, carbs 44%, fat 30%.
+    """Build an example donut with 26% protein, 44% carbs, and 30% fat.
 
     Segment geometry (dasharray / offset / draw) lives in CSS so motions stay
     consistent and Reflex emotion styles do not fight the chart.
@@ -100,6 +148,16 @@ def macro_donut() -> rx.Component:
 
 
 def macro_legend_item(name: str, value: str, swatch: str) -> rx.Component:
+    """Build a color-coded macro legend entry.
+
+    Args:
+        name: Name displayed or matched by this operation.
+        value: Value to validate, format, or assign.
+        swatch: CSS class identifying the nutrient color.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.li(
         rx.el.span(class_name=f"ns-swatch {swatch}"),
         rx.el.span(name, class_name="ns-pie-name"),
@@ -115,7 +173,20 @@ def intake_ring(
     figure,
     left,
 ) -> rx.Component:
-    """Apple Health-style circular progress ring for one macro."""
+    """Build a circular macro-intake progress card.
+
+    Args:
+        label: Visible label for the component or operation.
+        swatch: CSS class identifying the nutrient color.
+        progress: String or reactive value representing the ring fill ratio
+            from 0 to 1.
+        figure: Formatted intake or intake-to-goal value displayed in the
+            chart.
+        left: Formatted amount remaining to reach the nutrient goal.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.article(
         rx.el.div(
             rx.el.svg(
@@ -148,7 +219,20 @@ def intake_pie(
     figure,
     left,
 ) -> rx.Component:
-    """Flat dashboard-style donut for one macro (intake vs goal)."""
+    """Build a donut card comparing macro intake with its goal.
+
+    Args:
+        label: Visible label for the component or operation.
+        swatch: CSS class identifying the nutrient color.
+        progress: String or reactive value representing the ring fill ratio
+            from 0 to 1.
+        figure: Formatted intake or intake-to-goal value displayed in the
+            chart.
+        left: Formatted amount remaining to reach the nutrient goal.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.article(
         rx.el.div(
             rx.el.svg(
@@ -190,7 +274,15 @@ def intake_pie(
 
 
 def intake_pie_row(state, class_name: str = "ns-intake-grid") -> rx.Component:
-    """Four dashboard pies: protein, carbs, fat, fiber."""
+    """Build intake donut cards for protein, carbs, fat, and fiber.
+
+    Args:
+        state: Reflex state exposing the target or intake display values.
+        class_name: CSS class names applied to the component.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.div(
         intake_pie(
             "Protein",
@@ -225,7 +317,14 @@ def intake_pie_row(state, class_name: str = "ns-intake-grid") -> rx.Component:
 
 
 def intake_vs_goal(state) -> rx.Component:
-    """Bottom home section: dashboard pies for intake vs daily goals."""
+    """Build the home-page section comparing intake with daily goals.
+
+    Args:
+        state: Reflex state exposing the target or intake display values.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.section(
         rx.el.div(
             rx.el.p("Today", class_name="ns-kicker"),
@@ -250,6 +349,20 @@ def protein_track(
     width,
     hint: str,
 ) -> rx.Component:
+    """Build a protein progress bar with intake and remaining amounts.
+
+    Args:
+        label: Visible label for the component or operation.
+        intake: Consumed nutrient amount used for the comparison.
+        goal: Target amount in the same units as intake.
+        left: Formatted amount remaining to reach the nutrient goal.
+        width: CSS percentage width used to fill the progress bar.
+        hint: Supporting guidance displayed with the field or progress
+            indicator.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.article(
         rx.el.p(label, class_name="ns-protein-label"),
         rx.el.div(
@@ -277,7 +390,14 @@ def protein_track(
 
 
 def protein_progress(state) -> rx.Component:
-    """Today and week protein bars from targets + selected meals."""
+    """Build daily and weekly protein progress cards.
+
+    Args:
+        state: Reflex state exposing the target or intake display values.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.section(
         rx.el.div(
             rx.el.p("Protein", class_name="ns-kicker"),
@@ -313,6 +433,16 @@ def protein_progress(state) -> rx.Component:
 
 
 def nut_chip(swatch: str, prefix: str, value) -> rx.Component:
+    """Build a compact nutrient label with a color swatch.
+
+    Args:
+        swatch: CSS class identifying the nutrient color.
+        prefix: Introductory text displayed before the amount or status.
+        value: Value to validate, format, or assign.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.span(
         rx.el.span(class_name=f"ns-swatch {swatch}"),
         rx.el.span(prefix, class_name="ns-nut-prefix"),

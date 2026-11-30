@@ -1,4 +1,25 @@
-"""Meal-generation state and reversible meal recording events."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      meals.py
+Purpose:     Meal-generation state and reversible meal recording events.
+
+Description:
+    Provides application state and event handling for the responsibilities
+    described above.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import reflex as rx
 
@@ -8,6 +29,14 @@ from .messages import _is_model_unavailable
 
 
 def _friendly_error(exc: Exception) -> str:
+    """Translate a meal-planner exception into a displayable message.
+
+    Args:
+        exc: Exception raised by the backend operation.
+
+    Returns:
+        An actionable error message for the meal page.
+    """
     message = str(exc).strip()
     if isinstance(exc, ValueError):
         return message
@@ -62,6 +91,14 @@ def _friendly_error(exc: Exception) -> str:
 
 
 def _format_card(meal: dict) -> dict[str, str]:
+    """Format a meal's recipe and nutrient values for display.
+
+    Args:
+        meal: Meal record containing recipe and nutrition values.
+
+    Returns:
+        Meal-card fields with ingredient, instruction, and nutrient labels.
+    """
     return {
         "meal_id": meal["meal_id"],
         "name": meal["name"],
@@ -76,7 +113,15 @@ def _format_card(meal: dict) -> dict[str, str]:
 
 
 def _read_meal_view(session_id: str) -> dict:
-    """Collect file data in a worker; only the event handler changes state."""
+    """Read meal history and suggestion data without mutating page state.
+
+    Args:
+        session_id: Data-session identifier used to select saved records.
+
+    Returns:
+        Today's history, the current suggestion, and an outdated-suggestion
+        flag.
+    """
     history = [{"meal_id": row["meal_id"], "name": row["name"]}
                for row in planner.get_made_meals(session_id)]
     result = None
@@ -101,10 +146,16 @@ class MealState(rx.State):
     _meals: list[dict] = []
 
     def _refresh(self):
+        """Reload meal records and update the current display state."""
         session_id = data_session(self.rx_router_session.client_token or "")
         self._apply_view(_read_meal_view(session_id))
 
     def _apply_view(self, view: dict):
+        """Update meal cards, history, notes, and stale-suggestion warnings.
+
+        Args:
+            view: Loaded meal history, suggestion, and outdated-status values.
+        """
         self.history = view["history"]
         result = view["result"]
         if view["outdated"]:
@@ -118,6 +169,7 @@ class MealState(rx.State):
 
     @rx.event
     async def load_meals(self):
+        """Load meal-page data and display inventory or saved-data warnings."""
         self.error = self.warning = self.status = ""
         try:
             session_id = data_session(self.rx_router_session.client_token or "")
@@ -132,12 +184,22 @@ class MealState(rx.State):
 
     @rx.event
     def choose_meal_type(self, value: str):
+        """Select a supported meal type when no meal operation is running.
+
+        Args:
+            value: Meal category to select from the supported meal types.
+        """
         if not self.busy and value in planner.MEAL_TYPES:
             self.meal_type = value
             self.warning = self.error = self.status = ""
 
     @rx.event(background=True)
     async def generate(self):
+        """Generate and save one meal while updating status and stock warnings.
+
+        Yields:
+            None to publish the busy state before background work continues.
+        """
         async with self:
             if self.busy:
                 return
@@ -170,6 +232,14 @@ class MealState(rx.State):
 
     @rx.event(background=True)
     async def mark_meal_made(self, meal_id: str):
+        """Consume recipe ingredients, save completion, and refresh meal state.
+
+        Args:
+            meal_id: Unique identifier of the meal to record or undo.
+
+        Yields:
+            None to publish the busy state before background work continues.
+        """
         async with self:
             if self.busy:
                 return
@@ -194,6 +264,14 @@ class MealState(rx.State):
 
     @rx.event(background=True)
     async def unmark_meal_made(self, meal_id: str):
+        """Undo completion, restore ingredients, and refresh meal state.
+
+        Args:
+            meal_id: Unique identifier of the meal to record or undo.
+
+        Yields:
+            None to publish the busy state before background work continues.
+        """
         async with self:
             if self.busy:
                 return

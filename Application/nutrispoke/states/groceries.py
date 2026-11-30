@@ -1,4 +1,25 @@
-"""Grocery-plan state, display models, and event handlers."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      groceries.py
+Purpose:     Grocery-plan state, display models, and event handlers.
+
+Description:
+    Provides application state and event handling for the responsibilities
+    described above.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 from __future__ import annotations
 
@@ -43,6 +64,16 @@ class GroceryItem:
 
 
 def _format_item(item: dict, order_index: int = 0) -> GroceryItem:
+    """Convert a grocery entry into formatted display values.
+
+    Args:
+        item: Grocery or inventory entry to process.
+        order_index: Original item position used to preserve ordering when
+            sorting.
+
+    Returns:
+        A GroceryItem with numeric sort fields and formatted nutrient labels.
+    """
     quantity_g = float(item["quantity_g"])
     calories = float(item["calories"])
     protein = float(item["protein"])
@@ -67,6 +98,15 @@ def _format_item(item: dict, order_index: int = 0) -> GroceryItem:
 
 
 def _sorted_items(items: list[GroceryItem], sort_by: str) -> list[GroceryItem]:
+    """Sort a copy of grocery items using the selected display order.
+
+    Args:
+        items: Inventory or grocery entries to process.
+        sort_by: Display sort choice from SORT_OPTIONS.
+
+    Returns:
+        Sorted items, using their original order to break ties.
+    """
     rows = list(items)
     if sort_by == "Name A-Z":
         return sorted(rows, key=lambda row: (row.name.lower(), row.order_index))
@@ -88,11 +128,28 @@ def _sorted_items(items: list[GroceryItem], sort_by: str) -> list[GroceryItem]:
 
 
 def _count(number: int, singular: str, plural: str) -> str:
+    """Format an item count with the correct singular or plural label.
+
+    Args:
+        number: Count used to select the singular or plural label.
+        singular: Noun used when the count equals one.
+        plural: Noun used for all other counts.
+
+    Returns:
+        The number followed by the appropriate noun.
+    """
     return f"{number} {singular if number == 1 else plural}"
 
 
 def _friendly_error(exc: Exception) -> tuple[str, str]:
-    """Return (kind, message). kind is 'unavailable' or 'error'."""
+    """Translate a grocery-planner exception into a displayable error.
+
+    Args:
+        exc: Exception raised by the backend operation.
+
+    Returns:
+        A kind/message pair; kind is unavailable or error.
+    """
     message = str(exc).strip() or "Something went wrong while planning groceries."
     if _is_model_unavailable(message):
         return "unavailable", MODEL_UNAVAILABLE_BODY
@@ -152,6 +209,11 @@ class GroceryState(rx.State):
 
     @rx.var
     def inventory_hint(self) -> str:
+        """Describe how the current inventory affects grocery planning.
+
+        Returns:
+            The explanatory inventory message for the planner.
+        """
         if self.inventory_count == 0:
             return "Your inventory is empty, so the list will cover the whole week."
         return (
@@ -160,12 +222,28 @@ class GroceryState(rx.State):
         )
 
     def _refresh_display(self) -> None:
+        """Update the displayed grocery rows from current filters and sort."""
         def keep(item: GroceryItem) -> bool:
+            """Check whether a grocery item passes the selected category filters.
+
+            Args:
+                item: Grocery or inventory entry to process.
+
+            Returns:
+                True if no category is selected or the item matches a selected
+                category.
+            """
             return not self.selected_types or item.grocery_type in self.selected_types
 
         self.display_items = _sorted_items([i for i in self._items if keep(i)], self.sort_by)
 
     def _apply_suggestion(self, suggestion: dict) -> None:
+        """Populate grocery rows, nutrient totals, and flags from a saved plan.
+
+        Args:
+            suggestion: Grocery plan containing purchase items, inventory use, and
+                notes.
+        """
         to_buy = suggestion["items"]
         used = suggestion.get("inventory_used", [])
         self._items = [_format_item(item, order_index=index) for index, item in enumerate(to_buy)]
@@ -190,6 +268,7 @@ class GroceryState(rx.State):
         self.has_plan = True
 
     def _clear_plan(self) -> None:
+        """Clear plan display values and reset the grocery filters."""
         self.has_plan = False
         self.purchased = False
         self.inventory_stale = False
@@ -209,10 +288,21 @@ class GroceryState(rx.State):
         self.item_count = "0 to buy"
 
     def _session_id(self) -> str:
+        """Resolve the persistent data identity for the current browser.
+
+        Returns:
+            The local user's persistent data-session identifier.
+        """
         return data_session(self.rx_router_session.client_token or "")
 
     def _sync_inventory(self, session_id: str, suggestion: dict | None = None) -> None:
-        """Count inventory and flag plans made from different stock."""
+        """Update the inventory count and flag plans based on older stock.
+
+        Args:
+            session_id: Data-session identifier used to select saved records.
+            suggestion: Plan to compare against current inventory, or None to
+                update only the count.
+        """
         try:
             rows = stock.get_inventory(session_id=session_id) if session_id else []
         except ValueError as exc:
@@ -228,14 +318,31 @@ class GroceryState(rx.State):
         )
 
     def _clear_error(self) -> None:
+        """Clear the displayed grocery error and its category."""
         self.error = ""
         self.error_kind = ""
 
     def _set_error(self, kind: str, message: str) -> None:
+        """Set the displayed grocery error category and message.
+
+        Args:
+            kind: Visual button variant or error category.
+            message: Error text to inspect or display.
+        """
         self.error_kind = kind
         self.error = message
 
     def _ready_status(self, suggestion: dict, prefix: str) -> str:
+        """Append inventory context to a grocery-plan status message.
+
+        Args:
+            suggestion: Grocery plan containing purchase items, inventory use, and
+                notes.
+            prefix: Introductory text displayed before the amount or status.
+
+        Returns:
+            The status text describing remaining purchases or inventory use.
+        """
         used = len(suggestion.get("inventory_used", []))
         if not suggestion["items"]:
             return f"{prefix} Your inventory covers the week, so there is nothing to buy."
@@ -245,6 +352,7 @@ class GroceryState(rx.State):
 
     @rx.event
     async def load_plan(self):
+        """Load the saved grocery plan and refresh purchase and inventory flags."""
         self._clear_error()
         self.status = ""
         session_id = self._session_id()
@@ -259,15 +367,31 @@ class GroceryState(rx.State):
 
     @rx.event
     def set_feedback(self, value: str):
+        """Store the user's revision feedback in the form state.
+
+        Args:
+            value: User-entered feedback for revising the grocery plan.
+        """
         self.feedback = value
 
     @rx.event
     def set_sort(self, value: str):
+        """Update the selected sort order and refresh the visible grocery list.
+
+        Args:
+            value: Requested sort label; unsupported choices restore the default
+                order.
+        """
         self.sort_by = value if value in SORT_OPTIONS else "Default order"
         self._refresh_display()
 
     @rx.event
     def toggle_type(self, grocery_type: str):
+        """Toggle a supported grocery category and refresh visible rows.
+
+        Args:
+            grocery_type: Category identifier: meat, dairy, produce, or dry_goods.
+        """
         if grocery_type not in planner.GROCERY_TYPES:
             return
         if grocery_type in self.selected_types:
@@ -278,11 +402,17 @@ class GroceryState(rx.State):
 
     @rx.event
     def reset_types(self):
+        """Clear category filters and display all grocery rows."""
         self.selected_types = []
         self._refresh_display()
 
     @rx.event(background=True)
     async def generate_plan(self):
+        """Generate and save a grocery plan while updating busy and error state.
+
+        Yields:
+            None to publish the busy state before background work continues.
+        """
         async with self:
             if self.busy:
                 return
@@ -314,6 +444,11 @@ class GroceryState(rx.State):
 
     @rx.event(background=True)
     async def revise_plan(self):
+        """Revise the saved plan from feedback and update the displayed results.
+
+        Yields:
+            None to publish the busy state before background work continues.
+        """
         async with self:
             if self.busy:
                 return
@@ -352,6 +487,7 @@ class GroceryState(rx.State):
 
     @rx.event
     def record_purchase(self):
+        """Save the current purchase, add stock, and update planner status."""
         if self.busy or self.purchased:
             return
         self._clear_error()

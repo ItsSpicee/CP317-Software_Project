@@ -1,4 +1,26 @@
-"""Visual preferences setup and editing, using goal tiles and food selections."""
+"""
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      preferences.py
+Purpose:     Visual preferences setup and editing, using goal tiles and food
+             selections.
+
+Description:
+    Defines the page layout and assembles shared components with application
+    state.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+"""
 
 import reflex as rx
 
@@ -17,6 +39,16 @@ DIET_ICONS = {"Vegetarian": "leaf", "Vegan": "sprout", "Keto": "droplets",
 
 
 def _goal_tile(value: str, copy: str, icon: str) -> rx.Component:
+    """Build a selectable calorie-goal tile.
+
+    Args:
+        value: Value to validate, format, or assign.
+        copy: Supporting text displayed with the heading or option.
+        icon: Lucide icon name displayed by the component.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     selected = PreferencesState.current_goal == value
     return rx.el.button(
         rx.el.span(rx.icon(icon, size=20, aria_hidden="true"), class_name="ns-pref-goal-icon"),
@@ -28,6 +60,14 @@ def _goal_tile(value: str, copy: str, icon: str) -> rx.Component:
 
 
 def _diet_tile(diet: str) -> rx.Component:
+    """Build a selectable dietary-pattern tile.
+
+    Args:
+        diet: Supported dietary-pattern label.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     selected = PreferencesState.diet_types.contains(diet)
     return rx.el.button(
         rx.icon(DIET_ICONS[diet], size=21, aria_hidden="true"),
@@ -40,6 +80,18 @@ def _diet_tile(diet: str) -> rx.Component:
 
 
 def _food_chip(label: str, selected, handler, tone: str = "green") -> rx.Component:
+    """Build a selectable food-preference chip.
+
+    Args:
+        label: Visible label for the component or operation.
+        selected: Boolean or reactive value indicating whether the option is
+            selected.
+        handler: Event handler invoked when the selection changes.
+        tone: Color variant used to style the preference chip.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.button(
         rx.cond(selected,
                 rx.icon("check", size=14, aria_hidden="true"),
@@ -51,6 +103,16 @@ def _food_chip(label: str, selected, handler, tone: str = "green") -> rx.Compone
 
 
 def _selection_heading(title: str, copy: str, count) -> rx.Component:
+    """Build a preference-section heading and selection count.
+
+    Args:
+        title: Heading displayed by the component.
+        copy: Supporting text displayed with the heading or option.
+        count: Number of selected options displayed beside the heading.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return rx.el.div(
         rx.el.div(rx.el.h3(title), rx.el.p(copy)),
         rx.el.span(count, " selected", class_name="ns-pref-selection-count"),
@@ -59,6 +121,14 @@ def _selection_heading(title: str, copy: str, count) -> rx.Component:
 
 
 def personalize(edit: bool = False) -> rx.Component:
+    """Build the dietary preferences setup or editing page.
+
+    Args:
+        edit: Whether to show the existing-user view instead of the setup flow.
+
+    Returns:
+        The assembled Reflex interface component.
+    """
     return page(
         rx.el.div(
             *([] if edit else [setup_progress(2)]),
