@@ -1,4 +1,25 @@
-/* Check that illustrative values flow in the right direction for each action. */
+/*
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      test_security_stream.cjs
+Purpose:     Test the illustrative security animation streams.
+
+Description:
+    Exercises the stream content, positioning, and direction during locking,
+    unlocking, and reset in a simulated browser environment.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+*/
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -19,7 +40,7 @@ test('locking and unlocking show opposite streams without reading saved data', (
   };
   const window = { matchMedia: () => ({ matches: false, addEventListener() {} }) };
   class MutationObserver { observe() {} }
-  const source = fs.readFileSync(path.join(__dirname, '../assets/security-stream.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '../../assets/security-stream.js'), 'utf8');
   vm.runInNewContext(source, { document, window, MutationObserver,
     setTimeout: (callback, delay) => { ticks.push({ callback, delay }); return ticks.length; }, clearTimeout() {} });
 

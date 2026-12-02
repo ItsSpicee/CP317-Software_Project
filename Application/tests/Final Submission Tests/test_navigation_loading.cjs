@@ -1,4 +1,25 @@
-/* Verify the sidebar indicator follows navigation and page-load completion. */
+/*
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      test_navigation_loading.cjs
+Purpose:     Test the sidebar loading indicator during navigation.
+
+Description:
+    Exercises destination changes, sidebar rebuilds, and page-load completion
+    using a simulated browser environment.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+*/
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -32,7 +53,7 @@ test('the ring follows the latest destination across sidebar rebuilds', () => {
     constructor(callback) { observer = callback; }
     observe() {}
   }
-  const source = fs.readFileSync(path.join(__dirname, '../assets/navigation-loading.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '../../assets/navigation-loading.js'), 'utf8');
   vm.runInNewContext(source, { document, window, location, MutationObserver, URL,
     setTimeout: () => 1, clearTimeout() {} });
   const click = (link) => listeners.click({ target: link, button: 0 });

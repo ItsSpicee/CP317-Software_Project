@@ -14,7 +14,11 @@ Application/
 ├── requirements.txt
 ├── assets/                 # CSS, scripts, and images
 ├── User Data/              # Runtime JSON; not application source
-├── tests/                  # Sprint suites, tracking, and structure tests
+├── tests/
+│   ├── test_sprint_1.py    # Sprint 1 tests
+│   ├── test_sprint_2.py    # Sprint 2 tests
+│   ├── test_sprint_3.py    # Sprint 3 tests
+│   └── Final Submission Tests/  # Tracking, security, performance, and UI tests
 └── nutrispoke/
     ├── nutrispoke.py      # App creation and route registration
     ├── paths.py            # Stable data and environment-file locations
@@ -38,13 +42,41 @@ files intentionally avoid importing all submodules, keeping dependencies explici
 `paths.py` anchors storage to the project directory, so package depth does not
 change the location of existing data or `.env/variables.env`.
 
+## Running tests
+
+Run the Python suite from `Application`. Discovery includes the three sprint
+suites and the Python tests in `Final Submission Tests/`.
+
+```powershell
+python -m unittest discover -s tests -p 'test_*.py'
+```
+
+To run an individual sprint suite or the final submission Python tests:
+
+Sprint 1 covers onboarding, preferences, targets, and routes. Sprint 2 covers
+grocery and meal planning, inventory, and reversible meal recording. Sprint 3
+covers preferences, meals, the overview, inventory, and groceries.
+
+```powershell
+python -m unittest discover -s tests -p 'test_sprint_1.py'
+python -m unittest discover -s tests -p 'test_sprint_2.py'
+python -m unittest discover -s tests -p 'test_sprint_3.py'
+python -m unittest discover -s 'tests/Final Submission Tests' -p 'test_*.py'
+```
+
+Run the JavaScript tests with Node.js:
+
+```powershell
+node --test 'tests/Final Submission Tests/test_navigation_loading.cjs' 'tests/Final Submission Tests/test_scroll_charts.cjs' 'tests/Final Submission Tests/test_security_stream.cjs' 'tests/Final Submission Tests/test_target_reveal.cjs'
+```
+
 ## Performance checks
 
 Run `python scripts/benchmark_performance.py` for repeatable synthetic benchmarks,
 or append `--profile` for a cold report's Python profile. The script uses temporary
 data only: 730 meal days, 1,460 profile snapshots, and 365 grocery purchases. It
 makes no Gemini calls. Run
-`node --test tests/test_scroll_charts.cjs tests/test_target_reveal.cjs` for animation
+`node --test "tests/Final Submission Tests/test_scroll_charts.cjs" "tests/Final Submission Tests/test_target_reveal.cjs"` for animation
 observer and target count-up tests alongside the Python suite.
 
 Local Windows results from November 29, 2026, using five repetitions per operation:
@@ -132,7 +164,7 @@ settings under `User Data`, including dated history and identity. Reset
 returns to the intro page and waits for active generation in that browser session
 to finish. Ordinary setup and new browser sessions do not delete saved data.
 
-Run `python -m unittest discover -s tests -p test_tracking.py` for isolated reports,
+Run `python -m unittest discover -s 'tests/Final Submission Tests' -p test_tracking.py` for isolated reports,
 history, and persistence tests. Run `reflex compile --dry` from this directory to
 check all pages compile.
 
@@ -233,11 +265,6 @@ are `meat`, `dairy`, `produce`, and `dry_goods`; totals are summed in Python. AP
 keys and model names are read from configuration rather than function arguments.
 
 This basic version checks JSON structure and numeric values; nutrition accuracy and dietary suitability depend on the AI response. It does not independently verify allergens, diet compatibility, or target adherence. Invalid responses and API failures leave the previous suggestion in place. Missing or malformed saved input raises an error rather than silently discarding restrictions.
-
-Run `python -m unittest discover -s tests -p test_sprint_1.py` for Sprint 1
-onboarding, preferences, targets, and route tests. Run
-`python -m unittest discover -s tests -p test_sprint_2.py` for the combined Sprint 2
-grocery and meal planner tests, including inventory and reversible meal recording.
 
 ## Assumptions used for targets
 
@@ -455,14 +482,14 @@ valid vault. Deletion does not guarantee forensic erasure of disk blocks or sync
 copies. Gemini API credentials remain outside this personal-record encryption
 scope, and requested AI planning still sends relevant information to Gemini.
 
-`tests/test_security.py` covers migration and cleanup, encrypted persistence,
+`tests/Final Submission Tests/test_security.py` covers migration and cleanup, encrypted persistence,
 restart locking, wrong passwords, tampering, bounded derivation metadata, failed
 saves, disable/re-enable, passwordless confirmed reset, partial-reset recovery,
 logical history indexing, inventory rollback, operation coordination, client-state
 clearing, and the Reflex event boundary. Run from `Application`:
 
 ```powershell
-python -m unittest discover -s tests -p 'test_security.py'
+python -m unittest discover -s 'tests/Final Submission Tests' -p 'test_security.py'
 ```
 
 Whole-vault saves serialize and encrypt the complete history. Reads reuse an

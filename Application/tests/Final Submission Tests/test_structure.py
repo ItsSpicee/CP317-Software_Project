@@ -27,7 +27,7 @@ for module in pkgutil.walk_packages(nutrispoke.backend.__path__, 'nutrispoke.bac
 """
         result = subprocess.run(
             [sys.executable, "-c", script],
-            cwd=Path(__file__).resolve().parents[1],
+            cwd=Path(__file__).resolve().parents[2],
             capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(result.returncode, 0, result.stderr)

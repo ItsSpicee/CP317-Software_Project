@@ -1,10 +1,33 @@
-// Run with: node --test tests/test_scroll_charts.cjs
+/*
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      test_scroll_charts.cjs
+Purpose:     Test scroll-triggered chart animations.
+
+Description:
+    Exercises chart visibility, observer cleanup, reduced motion, and the work
+    performed for unrelated DOM updates in a simulated browser environment.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+*/
+// Run with: node --test "tests/Final Submission Tests/test_scroll_charts.cjs"
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
+// Run the chart script with controlled observers and animation frames.
 function mount(reduced = false) {
   const stats = { scans: 0, geometryReads: 0, observers: 0 };
   class Element {
@@ -48,7 +71,7 @@ function mount(reduced = false) {
       observe() {}
     },
   };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../assets/scroll-charts.js"), "utf8"), context);
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../../assets/scroll-charts.js"), "utf8"), context);
   return { root, Element, stats, observed,
     mutate: (addedNodes = [], removedNodes = []) => mutate([{ addedNodes, removedNodes }]),
     show: (target) => intersect([{ target, isIntersecting: true }]),

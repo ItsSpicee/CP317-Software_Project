@@ -292,14 +292,19 @@ CP317-Software_Project/
 |   |   |-- pages/             # Website page layouts
 |   |   `-- states/            # Application state and event handlers
 |   |-- scripts/               # PowerShell launcher and performance benchmarks
-|   |-- tests/                 # Sprint and feature test suites
+|   |-- tests/
+|   |   |-- test_sprint_1.py   # Sprint 1 tests
+|   |   |-- test_sprint_2.py   # Sprint 2 tests
+|   |   |-- test_sprint_3.py   # Sprint 3 tests
+|   |   `-- Final Submission Tests/  # Tracking, security, performance, and UI tests
 |   |-- reflex.lock/           # Frontend dependency manifest and lockfile
 |   `-- User Data/             # Local runtime data created during use (ignored)
 `-- Deliverables/
     |-- Milestone 1/           # Initial project deliverables
     |-- Milestone 2/           # Second milestone deliverables
     |-- Sprint 1/              # Sprint planning, implementation, and testing
-    `-- Sprint 3/              # Integration, testing, and demonstration materials
+    |-- Sprint 3/              # Integration, testing, and demonstration materials
+    `-- Final Submission/      # Final design document and diagrams
 ```
 
 Generated caches, downloaded tools, and local environment folders are omitted.

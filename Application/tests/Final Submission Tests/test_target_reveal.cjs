@@ -1,9 +1,32 @@
+/*
+===============================================================================
+NutriSpoke
+CP317 — Software Engineering
+===============================================================================
+
+Module:      test_target_reveal.cjs
+Purpose:     Test the animated calorie target reveal.
+
+Description:
+    Exercises counting, target updates, reduced motion, invalid values, and
+    cleanup using controlled animation frames and DOM mutations.
+
+Contributors:
+    Zulqarnain Ali
+    Fatima Afzal
+    Dezirae Asante
+    Toshani Settivari
+    Bassil Obeidi
+
+===============================================================================
+*/
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
+// Run the reveal script with controlled animation frames and DOM mutations.
 function mount(value = "2,400", reduced = false) {
   let time = 0;
   let id = 0;
@@ -26,7 +49,7 @@ function mount(value = "2,400", reduced = false) {
   }
   const root = new Element(value);
   const motion = { matches: reduced, addEventListener: (_name, callback) => { preferenceChanged = callback; } };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../assets/target-reveal.js"), "utf8"), {
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../../assets/target-reveal.js"), "utf8"), {
     Element, Intl,
     window: { matchMedia: () => motion },
     performance: { now: () => time },
