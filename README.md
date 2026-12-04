@@ -40,6 +40,27 @@ to `Application/.env/variables.env` when the second file is missing. If the
 copy already exists, edit `variables.env` instead. Profile, inventory,
 targets, tracking, and progress work without a key.
 
+### Sample tracking history
+
+The sample data generator creates a completed demonstration profile, 30 days of
+meals, five dated weight and target snapshots, and four grocery purchases. Dates
+are relative to the day the script runs. Local data is excluded from Git, so on a
+fresh checkout run the generator after the launcher has installed dependencies.
+Stop the application first, then run the appropriate command from the project
+folder:
+
+```powershell
+Application/.venv/Scripts/python.exe Application/scripts/seed_demo_data.py
+```
+
+```bash
+Application/.venv/bin/python Application/scripts/seed_demo_data.py
+```
+
+The generator refuses to overwrite existing data. Adding `--reset` erases all
+saved NutriSpoke data and creates a fresh, unencrypted demonstration dataset.
+Restart the application to view the sample records.
+
 ### Windows
 
 Use a 64-bit Windows PC. When installing Python, enable **Add Python to PATH**
@@ -291,7 +312,7 @@ CP317-Software_Project/
 |   |   |-- components/        # Reusable interface components
 |   |   |-- pages/             # Website page layouts
 |   |   `-- states/            # Application state and event handlers
-|   |-- scripts/               # PowerShell launcher and performance benchmarks
+|   |-- scripts/               # Launcher, sample data, and performance benchmarks
 |   |-- tests/
 |   |   |-- test_sprint_1.py   # Sprint 1 tests
 |   |   |-- test_sprint_2.py   # Sprint 2 tests

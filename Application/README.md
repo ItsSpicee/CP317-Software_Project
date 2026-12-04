@@ -14,6 +14,7 @@ Application/
 ├── requirements.txt
 ├── assets/                 # CSS, scripts, and images
 ├── User Data/              # Runtime JSON; not application source
+├── scripts/                # Launcher, demonstration data, and benchmarks
 ├── tests/
 │   ├── test_sprint_1.py    # Sprint 1 tests
 │   ├── test_sprint_2.py    # Sprint 2 tests
@@ -69,6 +70,20 @@ Run the JavaScript tests with Node.js:
 ```powershell
 node --test 'tests/Final Submission Tests/test_navigation_loading.cjs' 'tests/Final Submission Tests/test_scroll_charts.cjs' 'tests/Final Submission Tests/test_security_stream.cjs' 'tests/Final Submission Tests/test_target_reveal.cjs'
 ```
+
+## Sample tracking history
+
+Run `python scripts/seed_demo_data.py` from `Application` after stopping the
+app to populate an empty installation with demonstration data. The script
+creates a completed sample profile, 30 days of meals, five dated weight and
+target snapshots, and four grocery purchases. Dates are relative to the day it
+runs. It uses the application's storage layer, and the resulting records are
+local data excluded from Git.
+
+The script refuses to overwrite existing data. To replace all saved data with
+an unencrypted demonstration dataset, run
+`python scripts/seed_demo_data.py --reset`. This erases the existing dataset,
+including any encrypted vault. Restart the app to view the sample records.
 
 ## Performance checks
 
