@@ -21,45 +21,17 @@ and styling, and local JSON files for prototype data storage.
 - Toshani Settivari
 - Bassil Obeidi
 
-## How to run
+## Setup
 
-Extract the whole project folder before starting. Do not run a launcher from
-inside a partial download. NutriSpoke has no username and no sign-in password.
-Open the app and use it. Leave encryption off unless you are specifically
-testing that optional setting.
+Extract the project folder. You need Python 3.10 or newer and an internet
+connection for the initial setup. The launcher installs the dependencies on
+first launch, which can take several minutes.
 
-You need Python 3.10 or newer and an internet connection. The first launch
-installs Python packages and can take several minutes. Later launches are
-faster. No separate virtual-environment commands are required. Administrator
-access is not required.
-
-Grocery and meal generation also need a Gemini API key. Before the first
-launch, open `Application/.env.example`, paste the supplied key after
-`GEMINI_API_KEY=`, and save. Do not add quotes. The launcher copies that file
-to `Application/.env/variables.env` when the second file is missing. If the
-copy already exists, edit `variables.env` instead. Profile, inventory,
-targets, tracking, and progress work without a key.
-
-### Sample tracking history
-
-The sample data generator creates a completed demonstration profile, 30 days of
-meals, five dated weight and target snapshots, and four grocery purchases. Dates
-are relative to the day the script runs. Local data is excluded from Git, so on a
-fresh checkout run the generator after the launcher has installed dependencies.
-Stop the application first, then run the appropriate command from the project
-folder:
-
-```powershell
-Application/.venv/Scripts/python.exe Application/scripts/seed_demo_data.py
-```
-
-```bash
-Application/.venv/bin/python Application/scripts/seed_demo_data.py
-```
-
-The generator refuses to overwrite existing data. Adding `--reset` erases all
-saved NutriSpoke data and creates a fresh, unencrypted demonstration dataset.
-Restart the application to view the sample records.
+To use Gemini for grocery and meal suggestions, paste your API key after
+`GEMINI_API_KEY=` in `Application/.env.example` before first launch. Enter the
+key without quotes. The launcher uses this template to create
+`Application/.env/variables.env`. If that file already exists, update the key
+there. The rest of the app works without a Gemini key.
 
 ### Windows
 
@@ -69,17 +41,12 @@ or install the Python launcher.
 1. Double-click **Start NutriSpoke.bat** in the top folder of the project.
 2. Leave the window open while it installs packages and builds the site.
    If Node.js is missing, the launcher downloads a portable Node.js copy into
-   `Application/.tools` and checks its SHA-256 checksum. It does not change
-   system settings.
-3. Open the address printed in the window. If the browser cannot open
-   `http://0.0.0.0:3000`, use **http://127.0.0.1:3000** instead.
+   `Application/.tools` and verifies its checksum.
+3. Open **http://localhost:3000**. If the launcher shows a different port,
+   use that port with `localhost`.
 4. Press **Ctrl+C** in that window when you are finished.
 
 ### Mac
-
-Do not double-click **Start NutriSpoke.sh**. macOS can block a downloaded
-double-clicked script and warn that it is from an unidentified developer.
-Start it from Terminal instead.
 
 1. Open Terminal.
 2. Move into the extracted project folder. Example:
@@ -94,11 +61,9 @@ Start it from Terminal instead.
    bash "Start NutriSpoke.sh"
    ```
 
-4. Wait until the window prints **Working link:**, then open that exact
-   address. It is normally **http://127.0.0.1:3000**. If NutriSpoke was
-   already running, the link may use another port, such as
-   **http://127.0.0.1:3001**. Safari often cannot open `http://0.0.0.0:3000`
-   or `http://localhost:3000`.
+4. The launcher opens the app in your browser. You can also open
+   **http://localhost:3000**, using the port shown after **Working link:**
+   if it differs.
 5. Leave Terminal open while using the app. Press **Ctrl+C** to stop.
 
 The Mac script creates `Application/.venv`, installs the pinned requirements,
@@ -109,8 +74,6 @@ and downloads portable Node.js only when Node.js is not already installed.
 Read the message left in the launcher window. A copy of the server log is
 saved at `Application/reflex.log`. After installing Python, close the launcher
 and start it again. Saved data stays in `Application/User Data` between runs.
-This is a single-user prototype: one installation shares one profile,
-inventory, and history.
 
 ## Software description
 
@@ -164,10 +127,8 @@ fiber, and weight. Weight observations come from saved profile measurements.
 Purchase history shows purchase dates, item counts, and quantities. Unrecorded
 nutrition days appear as gaps, and nutrition averages use recorded days only.
 
-Nutrition tracking counts full recipes marked as made, rather than separately
-recorded portions eaten. AI-generated nutrient values are estimates and are not
-verified against a food database. Purchase records track quantities rather than
-prices, so the application does not report monetary spending.
+Nutrition totals use the full recipes marked as made and the estimated nutrient
+values from Gemini.
 
 ### Course development
 
@@ -194,110 +155,65 @@ test commands, and performance checks in more detail.
 | Startup | Windows batch launcher and Mac Terminal script for setup and launch |
 | Testing | Python unittest suites and JavaScript tests for interface behavior |
 
-NutriSpoke is a single-user local prototype. Browsers using the same installation
-share its saved profile, inventory, and history. Local data persists across
-restarts, and Settings provides a confirmation step before resetting saved data.
-AI generation requires an internet connection and a configured Gemini API key.
+Each installation has one profile, inventory, and history.
 
-## Data security methodology
+## Data Security
 
-### Local data and user control
+NutriSpoke stores your profile, preferences, inventory, and history locally.
+Settings lets you reset your data or enable optional password-based encryption.
+The app uses Argon2id to derive a key and AES-256-GCM to encrypt saved records.
 
-NutriSpoke handles profile measurements, dietary preferences, inventory, and meal
-and purchase history. These records can reveal personal habits and health-related
-information. The application stores them locally and offers optional password-based
-encryption, a manual lock, and confirmed deletion.
+Use **Lock app** to return to the unlock screen while the server is running.
+After a restart, enter your password to reopen the encrypted records. If you
+forget the password, **Erase data and start over** resets the saved records.
 
-Encryption starts disabled so users can explore the prototype without creating
-a password. In that mode, saved records are readable plaintext. Runtime data and
-local secrets are excluded from Git, optional profile fields can remain blank,
-and Settings provides a reset. Git exclusions prevent accidental tracking of
-matching untracked files; they do not encrypt files or remove previously shared
-copies. Synthetic data is recommended for demonstrations and evaluation.
-
-### Optional password-based encryption
-
-In Settings, choose **Enable data encryption**, enter and confirm a passphrase
-of at least 5 characters, and acknowledge that it cannot be recovered. The app
-encrypts existing personal records, including older history and session data,
-and removes their superseded plaintext copies before reporting success.
-
-The app uses Argon2id to derive an encryption key from the password and a saved
-random salt, and AES-256-GCM to encrypt and authenticate the saved dataset. The
-salt is public and gives different installations different keys even when the
-passwords match. The password and derived key are not saved to disk.
-
-While unlocked, the server holds the key in memory and decrypts records as needed.
-Every saved change is encrypted immediately into a single local vault, so
-protection does not depend on a clean shutdown. Failed authentication does not
-overwrite saved records, and failed vault replacements preserve the last
-committed copy. Interrupted migration cleanup is retried on unlock.
-
-### Locking, reopening, and disabling encryption
-
-After restarting the server, enter the same password on the unlock screen before
-accessing saved records. The **Lock app** button appears in the shared header
-while encryption is enabled. It waits for active work, clears the live key and
-personal application caches, and returns connected browsers to the unlock screen.
-Closing a browser tab alone does not lock the still-running Python server.
-
-Disabling encryption in Settings requires the password again and explicit
-confirmation that files will become readable plaintext. The records are retained
-in a plaintext vault that can be encrypted again later. Locking and unlocking
-apply to the entire local installation, rather than individual browser accounts.
-
-### Forgotten passwords and reset
-
-There is no password recovery or hidden backup key. Forgetting the password means
-losing access to the encrypted records. The unlock screen offers **Erase data
-and start over**, requiring destructive confirmation but no password. Settings
-also offers **Reset encryption** while encryption is enabled. That option
-permanently erases encrypted records and turns encryption off; it does not
-recover or decrypt them. Both actions return to onboarding and affect every
-connected browser.
-
-Reset and security changes coordinate with background work so an AI result cannot
-save old data after a completed reset. A partial reset remains blocked and can be
-retried. Keep backups of the vault and its storage marker if retaining the data
-matters; encryption does not prevent disk failure or accidental deletion.
-
-### External processing and protection limits
-
-Local storage does not mean all information stays on the computer. Requesting AI
-grocery or meal suggestions sends relevant planning information, including
-nutrition targets, dietary restrictions, and available inventory, to Google
-Gemini. Encryption of saved files does not prevent that requested processing or
-protect information after it reaches the external service.
-
-Encryption protects the saved personal dataset while locked or stopped. It does
-not protect an unlocked app from someone using the computer, malware, browser
-copies, or privileged access to memory. Existing plaintext backups are not
-retroactively protected, and deleting files cannot guarantee forensic erasure
-from disks or synced folders. Gemini API credentials need separate protection
-and are outside this personal-record encryption scope.
+When you request grocery or meal suggestions, NutriSpoke sends relevant planning
+details such as nutrition targets, dietary restrictions, and inventory to Google
+Gemini.
 
 See the [internal encryption documentation](Application/README.md#data-encryption-implementation)
-for storage, cryptographic settings, migration recovery, and verification details.
+for implementation and verification details.
 
-## Repository contents
+## Sample Data Generation
+
+The sample data generator creates a completed demonstration profile, 30 days of
+meals, five dated weight and target snapshots, and four grocery purchases. Dates
+are relative to the day the script runs. Local data is excluded from Git, so on a
+fresh checkout run the generator after the launcher has installed dependencies.
+Stop the application first, then run the appropriate command from the project
+folder:
+
+```powershell
+Application/.venv/Scripts/python.exe Application/scripts/seed_demo_data.py
+```
+
+```bash
+Application/.venv/bin/python Application/scripts/seed_demo_data.py
+```
+
+Run the generator on a fresh installation, or use `--reset` to replace all
+saved NutriSpoke data with a fresh, unencrypted demo dataset. Restart the app
+to view the sample records.
+
+## Repository Contents and Structure
 
 - [Application](Application/): Website source code, assets, configuration, and tests.
 - [Deliverables](Deliverables/): Course project reports, backlogs, testing records,
   and demonstration materials.
 - [Start NutriSpoke.bat](Start%20NutriSpoke.bat): Windows startup launcher. Double-click this file.
-- [Start NutriSpoke.sh](Start%20NutriSpoke.sh): Mac startup script. Run it with `bash "Start NutriSpoke.sh"`. Do not double-click it.
+- [Start NutriSpoke.sh](Start%20NutriSpoke.sh): Mac startup script. Run it from Terminal.
 
 For application structure, implementation details, and testing instructions,
 see the [internal application README](Application/README.md).
 
-## Repository structure
+### Directory tree
 
 ```text
 CP317-Software_Project/
 |-- README.md                  # Project overview and evaluator instructions
 |-- LICENSE                    # MIT license
 |-- Start NutriSpoke.bat        # Windows startup launcher (double-click)
-|-- Start NutriSpoke.sh         # Mac startup script (bash, do not double-click)
+|-- Start NutriSpoke.sh         # Mac startup script (run from Terminal)
 |-- .gitignore                 # Excludes generated files and local data
 |-- Application/
 |   |-- README.md              # Internal application documentation
@@ -330,6 +246,11 @@ CP317-Software_Project/
 
 Generated caches, downloaded tools, and local environment folders are omitted.
 
+## Boring Disclaimer
+
+These are simple estimates based on fixed equations, average defaults, and user-selected settings. They do not account for individual medical conditions, pregnancy, body composition, or other factors that can affect nutrition needs. The project does not currently calculate micronutrient recommendations.
+
 ## License
 
 NutriSpoke is licensed under the [MIT License](LICENSE).
+

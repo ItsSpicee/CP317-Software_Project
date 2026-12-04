@@ -154,10 +154,8 @@ Progress, Inventory, Grocery, Meals, and Settings. Overview shows current target
 and nutrition from full recipes marked as made today. Daily Tracking extends
 those rings with a date picker, nutrient comparisons, and a meal breakdown.
 Progress offers 7, 30, and 90-day charts for calories, protein, carbs, fat, fiber,
-and weight. Nutrition bars use full recipes made, not portions eaten; values are
-AI estimates. Unrecorded days are gaps, and averages use recorded days only.
-Grocery history reports purchase dates, items, and weights. Prices are not saved,
-so monetary spending cannot be reported.
+and weight. Nutrition bars use the estimated values for full recipes marked as made. Unrecorded days are gaps, and averages use recorded days only.
+Grocery history reports purchase dates, items, and weights.
 
 Every successful profile or preferences save records a timestamped snapshot of
 the profile, preferences, and calculated unrounded targets in
@@ -215,8 +213,7 @@ the category matches. `modify` accepts a signed change and rejects results below
 removed. Over-removal and partial removals leaving less than 1 g are rejected.
 Every successful operation returns the updated session item list and saves it
 atomically. Invalid input and unreadable saved data leave the file unchanged.
-A process lock prevents overlapping updates within this single-process prototype;
-this is not a multi-worker storage system.
+A process lock serializes updates within the local backend.
 
 Profile/preference edits and grocery or meal generation do not change manual
 inventory. Recording a grocery purchase adds stock; marking a meal as made
@@ -279,7 +276,9 @@ grams, preparation, and estimated nutrition for that whole quantity. Categories
 are `meat`, `dairy`, `produce`, and `dry_goods`; totals are summed in Python. API
 keys and model names are read from configuration rather than function arguments.
 
-This basic version checks JSON structure and numeric values; nutrition accuracy and dietary suitability depend on the AI response. It does not independently verify allergens, diet compatibility, or target adherence. Invalid responses and API failures leave the previous suggestion in place. Missing or malformed saved input raises an error rather than silently discarding restrictions.
+The planner validates JSON structure and numeric values. Nutrition and dietary
+information come from Gemini. Invalid responses and API failures preserve the
+previous suggestion. Missing or malformed saved input raises an error.
 
 ## Assumptions used for targets
 
@@ -334,7 +333,7 @@ If a priority macro is selected, the app shifts up to 10% of total calories towa
 
 ### Fiber target
 
-- Fiber is a user-selected target, not calculated from calories or body measurements.
+- Users select their fiber target.
 - The slider accepts 0 to 100 g, defaults to 30 g when no saved value exists, and displays the saved value on the targets page.
 
 ## Input limits
@@ -370,9 +369,8 @@ screen. No password or key is a Reflex state variable.
 | Reset encryption in Settings | Confirm a password-free destructive reset that erases encrypted data and turns encryption off. |
 | Erase from unlock screen | Confirm destructive erasure without the password, then begin onboarding with encryption disabled. |
 
-Closing a browser does not stop the server or clear its key. Lock or stop the
-server before leaving an unlocked installation unattended. Locking, unlocking,
-and resetting affect the entire local installation, not an individual account.
+Locking, unlocking, and resetting apply to the entire local installation. The
+server keeps running when a browser tab closes.
 
 ### Storage boundary and vault layout
 
@@ -424,78 +422,30 @@ See the library's
 Unlock derives a candidate key and authenticates the complete dataset. Successful
 decryption is the password check; an additional password hash is unnecessary.
 Repeated failed unlocks incur delays up to 30 seconds. Derivation parameters are
-validated before expensive work. Someone who copies the files can still make
-offline password guesses, so a strong passphrase matters.
+validated before key derivation.
 
 The key and decrypted record map live only in the server-side storage service.
 The runtime user-data directory is excluded from development hot reload so vault
 and temporary-file writes do not restart the backend and discard the live key.
 Password inputs are unbound form fields, are cleared on submit, and are not
 placed in application state, browser storage, URLs, or application log messages.
-The key is derived once per unlock and reused for file operations. Python cannot
-guarantee that discarding references securely zeroes every copy in memory.
+The key is derived once per unlock and reused for file operations.
 
 ### Atomic writes and migration recovery
 
-Saves serialize and encrypt in memory, flush a sibling temporary file, then
-atomically replace the vault. A failed replacement preserves the prior committed
-dataset. Encryption never creates a plaintext working directory or relies on a
-shutdown handler. Existing inventory/purchase and meal/history rollback behavior
-is retained; it is not a new multi-file transaction guarantee.
+The app saves the vault through a temporary file and replaces it atomically,
+keeping the previous data if the save fails. When encryption is enabled, existing
+records are migrated into the vault before their plaintext files are removed.
+If migration or reset is interrupted, the app can resume cleanup or retry the
+reset.
 
-Enablement encrypts and verifies the collected records before committing the
-vault. Only after that commit are superseded plaintext JSON and interrupted-save
-temporary files removed. If interrupted before commit, legacy data remains
-authoritative. If interrupted afterward, the vault is authoritative and the next
-successful unlock retries cleanup. Cleanup failure leaves access locked and
-reports an error rather than announcing successful protection. Disabling
-encryption uses one atomic replacement with a plaintext payload, leaving the
-encrypted source intact if that replacement fails.
+### Locking and background work
 
-Reset first writes an incomplete-reset marker, then removes legacy data,
-managed temporary files, the vault, and finally the marker. A partial failure
-stays blocked after restart; retrying reset can finish it without a password.
-Reset does not remove API configuration, downloaded tools, or the application.
-Atomic replacement and flushing address process interruptions; backups are still
-needed for disk failure, filesystem corruption, or lost files.
+Security middleware blocks feature events while the app is locked. Locking and
+resetting wait for active operations to finish, then clear personal state and
+cached history across browser sessions.
 
-### Event gating, background work, and cache clearing
-
-Reflex is configured to use its memory state manager, and security middleware
-rejects other state-manager modes. Obsolete files in the known `.states` folders
-are removed as part of encryption cleanup. This application is designed for one
-local backend process; multiple workers or independent simultaneous server
-processes sharing a data folder are not supported.
-
-Middleware runs before hydration and feature events. Locked clients can submit
-unlock and explicit reset controls but cannot invoke ordinary feature handlers,
-including forged form submissions or automatic setters. Page wrappers also hide
-the application until authoritative security status has loaded.
-
-A server-wide coordinator registers full asynchronous event lifetimes and
-inventory/planner mutations. Security changes stop new work and wait for active
-operations, including AI requests and their state updates, to finish. The worker
-helper carries operation context into threads so already-running work can drain.
-History/report caches are cleared after security operations, and vault
-signatures include a security epoch to invalidate old cached results.
-
-Lock/reset clears public fields and backend working lists in connected client
-states as well as state retained for disconnected browsers. Lock reveals the
-unlock view without navigation. Other successful changes send the cleared state
-and an in-app redirect together, without reloading the browser or remounting its
-startup screen. Same-route navigation explicitly refreshes the page's data.
-Security operations show one loading screen for at least two seconds, then fade
-it out over 300 ms. Middleware replaces stale background deltas instead of
-allowing them to repopulate a locked client.
-
-### Protection limits and verification
-
-Encryption protects the saved personal dataset while the app is locked or stopped.
-It does not protect an unlocked browser, malware, privileged process-memory access,
-browser screenshots, historical plaintext backups, or restoration of an older
-valid vault. Deletion does not guarantee forensic erasure of disk blocks or synced
-copies. Gemini API credentials remain outside this personal-record encryption
-scope, and requested AI planning still sends relevant information to Gemini.
+### Verification and performance
 
 `tests/Final Submission Tests/test_security.py` covers migration and cleanup, encrypted persistence,
 restart locking, wrong passwords, tampering, bounded derivation metadata, failed
@@ -509,16 +459,12 @@ python -m unittest discover -s 'tests/Final Submission Tests' -p 'test_security.
 
 Whole-vault saves serialize and encrypt the complete history. Reads reuse an
 in-memory dataset while unlocked, but write cost grows with saved history size.
-Measure representative datasets before making latency guarantees or scaling the
-prototype to large histories.
 
 A synthetic local benchmark with 1,097 records (730 meal days, 365 purchases,
 and 1,460 profile snapshots within a history record) produced a 733 KB JSON
 dataset and a 978 KB encrypted vault. Median full-operation times were 367 ms
 for unlock, 541 ms for a whole-vault save, and 2.97 ms for a cached profile read.
-These measurements include serialization and filesystem work, rather than only
-cryptography, and are specific to the development machine. They do not measure
-browser responsiveness or guarantee performance on an evaluator's computer.
+The timings include serialization and filesystem work.
 
 ## Boring Disclaimer
 
