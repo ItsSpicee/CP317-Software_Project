@@ -75,6 +75,11 @@ Read the message left in the launcher window. A copy of the server log is
 saved at `Application/reflex.log`. After installing Python, close the launcher
 and start it again. Saved data stays in `Application/User Data` between runs.
 
+**Intermittent startup responsiveness:** During some launches, the interface
+becomes unresponsive. Restarting the application server has consistently restored
+normal operation in our observations. The issue has not been reliably reproduced,
+and its cause remains unconfirmed.
+
 ## Software description
 
 ### Purpose
